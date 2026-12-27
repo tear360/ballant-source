@@ -126,16 +126,6 @@ const tabs = computed<TabbedModalTab[]>(() => [
 		content: InstallationSettings,
 	},
 	{
-		name: defineMessage({
-			id: 'instance.settings.tabs.sharing',
-			defaultMessage: 'Sharing',
-		}),
-		category: tabCategories.instance,
-		icon: UsersIcon,
-		content: SharingSettings,
-		shown: props.instance.shared_instance?.role === 'owner' && !props.instance.quarantined,
-	},
-	{
 		name: troubleshootingMessages.tabTitle,
 		icon: BugIcon,
 		category: tabCategories.instance,

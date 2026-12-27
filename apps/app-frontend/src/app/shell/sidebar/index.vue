@@ -7,7 +7,6 @@ import { useTheme } from '@/composables/use-theme'
 import PrideFundraiserBanner from '@/features/campaigns/pride-fundraiser-banner.vue'
 import AccountsCard from '@/features/minecraft-accounts/accounts-card.vue'
 import type { MinecraftAccountsActions } from '@/features/minecraft-accounts/context'
-import NewsSidebar from '@/features/news/news-sidebar.vue'
 import OnboardingChecklist from '@/features/onboarding/checklist.vue'
 import { injectOnboardingChecklist } from '@/providers/onboarding-checklist'
 
@@ -109,7 +108,6 @@ const messages = defineMessages({
 					<PrideFundraiserBanner
 						class="px-4 py-2 after:mt-4 after:block after:border-0 after:border-t after:border-solid after:border-surface-5 after:content-['']"
 					/>
-					<NewsSidebar />
 				</div>
 			</div>
 			<div

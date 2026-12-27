@@ -136,7 +136,6 @@ const tabs = [
 		category: tabCategories.instanceDefaults,
 		icon: ShieldIcon,
 		content: SandboxSettings,
-		badge: commonMessages.beta,
 	},
 	{
 		name: defineMessage({

@@ -4,23 +4,6 @@
 			{{ formatMessage(commonSettingsMessages.language) }}
 		</h2>
 
-		<Admonition type="warning" class="mb-4 mt-2 shadow-none">
-			{{ formatMessage(languageSelectorMessages.languageWarning, { platform }) }}
-		</Admonition>
-
-		<p class="m-0 mb-4 text-secondary">
-			<IntlFormatted
-				:message-id="languageSelectorMessages.languagesDescription"
-				:values="{ platform }"
-			>
-				<template #~crowdin-link="{ children }">
-					<AutoLink to="https://translate.modrinth.com" class="text-link hover:underline">
-						<component :is="() => children" />
-					</AutoLink>
-				</template>
-			</IntlFormatted>
-		</p>
-
 		<LanguageSettingsSelector
 			:product="product"
 			:current-locale="locale"

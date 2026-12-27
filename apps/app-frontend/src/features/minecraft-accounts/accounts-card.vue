@@ -4,9 +4,8 @@
 		class="card-surface flex flex-col gap-3 bg-button-bg border-surface-5 rounded-xl p-3 shadow-none"
 	>
 		<span>{{ formatMessage(messages.notSignedIn) }}</span>
-		<Button type="colored" color="brand" :disabled="loginDisabled" @click="login()">
-			<LogInIcon v-if="!loginDisabled" />
-			<SpinnerIcon v-else class="animate-spin" />
+		<Button type="colored" color="brand" :disabled="loginDisabled" @click="openLogin()">
+			<LogInIcon />
 			{{ formatMessage(messages.signInToMinecraft) }}
 		</Button>
 	</div>
@@ -41,6 +40,56 @@
 			<span class="truncate">{{ account.profile.name }}</span>
 		</template>
 	</TeleportOverflowMenu>
+
+	<NewModal
+		ref="loginModal"
+		:header="formatMessage(messages.signInToMinecraft)"
+		max-width="500px"
+	>
+		<div class="flex flex-col gap-4">
+			<p class="m-0 text-secondary">{{ formatMessage(messages.chooseAccountType) }}</p>
+			<div class="flex flex-col gap-2 sm:flex-row">
+				<Button
+					type="colored"
+					color="brand"
+					:disabled="loginDisabled"
+					class="flex-1"
+					@click="loginMicrosoft()"
+				>
+					<SpinnerIcon v-if="loginDisabled" class="animate-spin" />
+					<LogInIcon v-else />
+					{{ formatMessage(messages.microsoftAccount) }}
+				</Button>
+				<Button :disabled="loginDisabled" class="flex-1" @click="offlineMode = true">
+					{{ formatMessage(messages.offlineAccount) }}
+				</Button>
+			</div>
+			<div v-if="offlineMode" class="flex flex-col gap-2">
+				<label for="offline-username" class="font-semibold text-contrast">
+					{{ formatMessage(messages.offlineUsernameLabel) }}
+				</label>
+				<Input
+					id="offline-username"
+					v-model="offlineUsername"
+					:placeholder="formatMessage(messages.offlineUsernamePlaceholder)"
+					maxlength="16"
+					autocomplete="off"
+					@keydown.enter.prevent="loginOffline()"
+				/>
+				<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.offlineUsernameHint) }}</p>
+				<p v-if="offlineError" class="m-0 text-sm text-red" role="alert">{{ offlineError }}</p>
+				<Button
+					type="colored"
+					color="brand"
+					:disabled="loginDisabled || !offlineUsername.trim()"
+					@click="loginOffline()"
+				>
+					<SpinnerIcon v-if="loginDisabled" class="animate-spin" />
+					{{ formatMessage(messages.offlineContinue) }}
+				</Button>
+			</div>
+		</div>
+	</NewModal>
 </template>
 
 <script setup lang="ts">
@@ -52,6 +101,8 @@ import {
 	commonMessages,
 	defineMessages,
 	injectNotificationManager,
+	Input,
+	NewModal,
 	TeleportOverflowMenu,
 	useVIntl,
 } from '@modrinth/ui'
@@ -63,6 +114,7 @@ import { handleSevereError } from '@/composables/use-error.js'
 import {
 	get_default_user,
 	login as login_flow,
+	login_offline,
 	remove_user,
 	set_default_user,
 	users,
@@ -157,7 +209,7 @@ defineExpose({
 	refreshValues,
 	setEquippedSkin,
 	setLoginDisabled,
-	login,
+	login: openLogin,
 	loginDisabled,
 })
 
@@ -235,15 +287,55 @@ async function setAccount(account: MinecraftCredential) {
 	emit('change')
 }
 
-async function login() {
+const loginModal = ref<InstanceType<typeof NewModal>>()
+const offlineMode = ref(false)
+const offlineUsername = ref('')
+const offlineError = ref('')
+
+function resetLoginModal() {
+	offlineMode.value = false
+	offlineUsername.value = ''
+	offlineError.value = ''
+	loginDisabled.value = false
+}
+
+function openLogin() {
+	resetLoginModal()
+	loginModal.value?.show()
+}
+
+async function loginMicrosoft() {
 	loginDisabled.value = true
 	const loggedIn = await login_flow().catch(handleSevereError)
+	loginDisabled.value = false
 
 	if (loggedIn) {
+		loginModal.value?.hide()
 		await setAccount(loggedIn)
 	}
+}
 
-	loginDisabled.value = false
+async function loginOffline() {
+	const name = offlineUsername.value.trim()
+	if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+		offlineError.value = formatMessage(messages.offlineInvalid)
+		return
+	}
+
+	loginDisabled.value = true
+	offlineError.value = ''
+	try {
+		const loggedIn = await login_offline(name)
+		loginModal.value?.hide()
+		if (loggedIn) {
+			await setAccount(loggedIn)
+		}
+	} catch (error) {
+		const raw = error instanceof Error ? error.message : String(error)
+		offlineError.value = /already taken/i.test(raw) ? formatMessage(messages.offlineTaken) : raw
+	} finally {
+		loginDisabled.value = false
+	}
 }
 
 async function logout(id: string) {
@@ -286,6 +378,42 @@ const messages = defineMessages({
 	signInToMinecraft: {
 		id: 'minecraft-account.sign-in',
 		defaultMessage: 'Sign in to Minecraft',
+	},
+	chooseAccountType: {
+		id: 'minecraft-account.choose-account-type',
+		defaultMessage: 'How do you want to sign in?',
+	},
+	microsoftAccount: {
+		id: 'minecraft-account.microsoft-account',
+		defaultMessage: 'Microsoft account',
+	},
+	offlineAccount: {
+		id: 'minecraft-account.offline-account',
+		defaultMessage: 'Offline account',
+	},
+	offlineUsernameLabel: {
+		id: 'minecraft-account.offline-username-label',
+		defaultMessage: 'Username',
+	},
+	offlineUsernamePlaceholder: {
+		id: 'minecraft-account.offline-username-placeholder',
+		defaultMessage: 'Enter a username',
+	},
+	offlineUsernameHint: {
+		id: 'minecraft-account.offline-username-hint',
+		defaultMessage: '3 to 16 characters: letters, numbers and underscores.',
+	},
+	offlineInvalid: {
+		id: 'minecraft-account.offline-invalid',
+		defaultMessage: 'Invalid username. Use 3 to 16 letters, numbers or underscores.',
+	},
+	offlineTaken: {
+		id: 'minecraft-account.offline-taken',
+		defaultMessage: 'This username is already taken.',
+	},
+	offlineContinue: {
+		id: 'minecraft-account.offline-continue',
+		defaultMessage: 'Play offline',
 	},
 })
 </script>

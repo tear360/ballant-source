@@ -361,6 +361,62 @@ pub async fn login_finish(
     Ok(credentials)
 }
 
+/// Signs in with an offline (non-premium) account.
+///
+/// The username must be 3 to 16 characters long and use only letters, numbers
+/// and underscores. If an account with the same name already exists, the login
+/// is refused.
+#[tracing::instrument]
+pub async fn login_offline(username: &str) -> crate::Result<Credentials> {
+    let username = username.trim();
+    if username.len() < 3
+        || username.len() > 16
+        || !username
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        anyhow::bail!(ErrorKind::InputError(
+            "Offline username must be 3 to 16 characters using letters, numbers and underscores".to_string()
+        ));
+    }
+
+    let state = crate::State::get().await?;
+    let existing = Credentials::get_all(&state.pool).await?;
+    if existing
+        .iter()
+        .any(|c| c.value().offline_profile.name.eq_ignore_ascii_case(username))
+    {
+        anyhow::bail!(ErrorKind::InputError(
+            "This username is already taken".to_string()
+        ));
+    }
+
+    // Same UUID as the vanilla game: UUID v3 (MD5) of "OfflinePlayer:<name>"
+    use md5::Digest;
+    let digest = md5::Md5::digest(format!("OfflinePlayer:{username}").as_bytes());
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest);
+    bytes[6] = (bytes[6] & 0x0f) | 0x30;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let uuid = Uuid::from_bytes(bytes);
+
+    let credentials = Credentials {
+        offline_profile: MinecraftProfile {
+            id: uuid,
+            name: username.to_string(),
+            ..MinecraftProfile::default()
+        },
+        access_token: "0".to_string(),
+        refresh_token: "offline".to_string(),
+        expires: DateTime::<Utc>::MAX_UTC,
+        active: true,
+    };
+
+    credentials.upsert(&state.pool).await?;
+
+    Ok(credentials)
+}
+
 #[derive(Deserialize, Debug)]
 pub struct Credentials {
     /// The offline profile of the user these credentials are for.
@@ -457,6 +513,11 @@ fn needs_refresh(expires: DateTime<Utc>) -> bool {
 }
 
 impl Credentials {
+    /// Returns true when these credentials belong to an offline account.
+    pub fn is_offline(&self) -> bool {
+        self.refresh_token == "offline"
+    }
+
     /// Refreshes the authentication tokens for this user if they are expired, or
     /// very close to expiration.
     async fn refresh(
@@ -590,6 +651,9 @@ impl Credentials {
         &self,
         cache_intent: OnlineProfileCacheIntent,
     ) -> Option<Arc<MinecraftProfile>> {
+        if self.is_offline() {
+            return None;
+        }
         let max_age = cache_intent.max_age();
         let stale_profile = {
             let mut profile_cache = PROFILE_CACHE.lock().await;

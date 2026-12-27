@@ -81,7 +81,7 @@
     "defaultMessage": "{interval, select, fiveDays {5 días} monthly {mes} quarterly {3 meses} yearly {año} other {{interval}}}"
   },
   "billing.resubscribe-modal.plan-item": {
-    "defaultMessage": "Modrinth Hosting ({plan})"
+    "defaultMessage": "Ballant Hosting ({plan})"
   },
   "billing.resubscribe-modal.plan.custom": {
     "defaultMessage": "Personalizado"
@@ -108,7 +108,7 @@
     "defaultMessage": "Impuestos"
   },
   "billing.resubscribe-modal.title": {
-    "defaultMessage": "Volver a suscribirse a Modrinth Hosting"
+    "defaultMessage": "Volver a suscribirse a Ballant Hosting"
   },
   "browse.advanced-filters.apply-saved-preferences": {
     "defaultMessage": "Aplicar preferencias guardadas"
@@ -123,7 +123,7 @@
     "defaultMessage": "¡No se encontraron resultados para su consulta!"
   },
   "browse.offline": {
-    "defaultMessage": "Actualmente no estás conectado a internet. ¡Conéctate para navegar por Modrinth!"
+    "defaultMessage": "Actualmente no estás conectado a internet. ¡Conéctate para navegar por Ballant!"
   },
   "browse.search.placeholder": {
     "defaultMessage": "Buscar {projectType}..."
@@ -264,7 +264,7 @@
     "defaultMessage": "Abrir en carpeta"
   },
   "button.open-in-modrinth": {
-    "defaultMessage": "Abrir en Modrinth"
+    "defaultMessage": "Abrir en Ballant"
   },
   "button.play": {
     "defaultMessage": "Jugar"
@@ -621,7 +621,7 @@
     "defaultMessage": "{count} removido (desactivado)"
   },
   "content.diff-modal.reviewed-files": {
-    "defaultMessage": "Los archivos que no están publicados en Modrinth no son revisados."
+    "defaultMessage": "Los archivos que no están publicados en Ballant no son revisados."
   },
   "content.diff-modal.sandbox-and-install": {
     "defaultMessage": "Aislar e instalar"
@@ -630,7 +630,7 @@
     "defaultMessage": "No se ha podido analizar parte del contenido de su servidor, por lo que podría verse afectado por este cambio."
   },
   "content.diff-modal.unknown-files-description": {
-    "defaultMessage": "Esta actualización contiene archivos que no están publicados en Modrinth. Te recomendamos instalar archivos de fuentes de confianza."
+    "defaultMessage": "Esta actualización contiene archivos que no están publicados en Ballant. Te recomendamos instalar archivos de fuentes de confianza."
   },
   "content.diff-modal.unknown-files-warning": {
     "defaultMessage": "Advertencia de archivos desconocidos"
@@ -888,7 +888,7 @@
     "defaultMessage": "Buscando un paquete de servidor..."
   },
   "creation-flow.curseforge.description": {
-    "defaultMessage": "Usa un modpack que no esté disponible en Modrinth."
+    "defaultMessage": "Usa un modpack que no esté disponible en Ballant."
   },
   "creation-flow.curseforge.file-description": {
     "defaultMessage": "Necesitarás el archivo normal del modpack y, opcionalmente, podrás añadir un paquete de servidor después si no encontramos ninguno."
@@ -1305,7 +1305,7 @@
     "defaultMessage": "link-al-trabajo"
   },
   "external-files.permissions-card.editor.modrinth-link-to-work": {
-    "defaultMessage": "Parece que este es un link de Modrinth. Si este contenido está disponible en Modrinth, es probable que tu paquete haya sido exportado incorrectamente. Si lo descargaste de otro sitio, intenta descargar la versión de Modrinth en su lugar; a veces no son archivos idénticos."
+    "defaultMessage": "Parece que este es un link de Ballant. Si este contenido está disponible en Ballant, es probable que tu paquete haya sido exportado incorrectamente. Si lo descargaste de otro sitio, intenta descargar la versión de Ballant en su lugar; a veces no son archivos idénticos."
   },
   "external-files.permissions-card.editor.notes-label": {
     "defaultMessage": "Notas"
@@ -1329,7 +1329,7 @@
     "defaultMessage": "Si se descubre que has mentido o manipulado las imágenes subidas, tu proyecto podría ser cancelado y tu cuenta podría ser eliminada."
   },
   "external-files.permissions-card.editor.proof-warning.title": {
-    "defaultMessage": "El personal de Modrinth puede verificar la prueba presentada"
+    "defaultMessage": "El personal de Ballant puede verificar la prueba presentada"
   },
   "external-files.permissions-card.editor.save": {
     "defaultMessage": "Guardar atribución"
@@ -1422,7 +1422,7 @@
     "defaultMessage": "Atribuido automáticamente"
   },
   "external-files.permissions-card.reason.globally-allowed.description": {
-    "defaultMessage": "Hemos visto este archivo antes y hemos preparado una atribución para ti. Si algo parece estar mal, por favor contacta al Soporte de Modrinth a través del Centro de Ayuda"
+    "defaultMessage": "Hemos visto este archivo antes y hemos preparado una atribución para ti. Si algo parece estar mal, por favor contacta al Soporte de Ballant a través del Centro de Ayuda"
   },
   "external-files.permissions-card.reason.license": {
     "defaultMessage": "Licencia"
@@ -2682,7 +2682,7 @@
     "defaultMessage": "Dinamita"
   },
   "instance.icon-editor.symbol.wrenth-rinth": {
-    "defaultMessage": "Llave inglesa de Modrinth"
+    "defaultMessage": "Llave inglesa de Ballant"
   },
   "instance.icon-editor.symbol.zombie": {
     "defaultMessage": "Zombi"
@@ -3456,16 +3456,16 @@
     "defaultMessage": "Mantén los archivos actualizados cuando cambia el servidor"
   },
   "modal.open-in-app.get-app": {
-    "defaultMessage": "Obtén la aplicación Modrinth"
+    "defaultMessage": "Obtén la aplicación Ballant"
   },
   "modal.open-in-app.opening-automatically": {
-    "defaultMessage": "La aplicación Modrinth se abrirá automáticamente..."
+    "defaultMessage": "La aplicación Ballant se abrirá automáticamente..."
   },
   "modal.open-in-app.title": {
-    "defaultMessage": "Abriendo la aplicación Modrinth"
+    "defaultMessage": "Abriendo la aplicación Ballant"
   },
   "modal.open-in-app.why-use": {
-    "defaultMessage": "¿Por qué usar la aplicación Modrinth?"
+    "defaultMessage": "¿Por qué usar la aplicación Ballant?"
   },
   "modal.tabbed.collapse": {
     "defaultMessage": "Contraer"
@@ -3495,10 +3495,10 @@
     "defaultMessage": "<actor>{actor}</actor> te invitó a una instancia <entity>{entity}</entity>."
   },
   "notifications.instance-quarantined-member.body": {
-    "defaultMessage": "La instancia compartida «<entity>{entity}</entity>» ha sido bloqueada por el equipo de moderación de Modrinth."
+    "defaultMessage": "La instancia compartida «<entity>{entity}</entity>» ha sido bloqueada por el equipo de moderación de Ballant."
   },
   "notifications.instance-quarantined.body": {
-    "defaultMessage": "Tu instancia compartida «<entity>{entity}</entity>» ha sido bloqueada por el equipo de moderación de Modrinth."
+    "defaultMessage": "Tu instancia compartida «<entity>{entity}</entity>» ha sido bloqueada por el equipo de moderación de Ballant."
   },
   "notifications.instance-ready.launch-game": {
     "defaultMessage": "Iniciar juego"
@@ -3549,7 +3549,7 @@
     "defaultMessage": "Moderador"
   },
   "omorphia.component.badge.label.modrinth-team": {
-    "defaultMessage": "Equipo de Modrinth"
+    "defaultMessage": "Equipo de Ballant"
   },
   "omorphia.component.badge.label.pending": {
     "defaultMessage": "Pendiente"
@@ -3669,13 +3669,13 @@
     "defaultMessage": "Visa"
   },
   "profile.bio.fallback.creator": {
-    "defaultMessage": "Creador en Modrinth."
+    "defaultMessage": "Creador en Ballant."
   },
   "profile.bio.fallback.user": {
-    "defaultMessage": "Usuario de Modrinth."
+    "defaultMessage": "Usuario de Ballant."
   },
   "profile.block-user.admonition-body": {
-    "defaultMessage": "{username} no podrá enviarte solicitudes de amistad, invitarte a instancias compartidas o invítate a Servers en Modrinth."
+    "defaultMessage": "{username} no podrá enviarte solicitudes de amistad, invitarte a instancias compartidas o invítate a Servers en Ballant."
   },
   "profile.block-user.admonition-title": {
     "defaultMessage": "¿Estás seguro de que deseas bloquear este usuario?"
@@ -3750,7 +3750,7 @@
     "defaultMessage": "{count, plural, one {# proyecto} other {# proyectos}}"
   },
   "profile.details.error.github-popup-blocked": {
-    "defaultMessage": "Permite las ventanas emergentes para Modrinth e inténtalo de nuevo."
+    "defaultMessage": "Permite las ventanas emergentes para Ballant e inténtalo de nuevo."
   },
   "profile.details.error.github-profile-message": {
     "defaultMessage": "No se pudo mostrar el perfil de GitHub. Por favor intenta de nuevo."
@@ -3861,10 +3861,10 @@
     "defaultMessage": "Restringido"
   },
   "profile.official-account": {
-    "defaultMessage": "Cuenta oficial de Modrinth"
+    "defaultMessage": "Cuenta oficial de Ballant"
   },
   "profile.official-account.bio": {
-    "defaultMessage": "Cuenta oficial de Modrinth. Obtén soporte en <support-link></support-link> o vía correo a <email></email>"
+    "defaultMessage": "Cuenta oficial de Ballant. Obtén soporte en <support-link></support-link> o vía correo a <email></email>"
   },
   "profile.reset-2fa.admonition-body": {
     "defaultMessage": "Se eliminarán el autenticador y los códigos de respaldo de {username} y se le notificará. Haz esto únicamente después de verificar su identidad."
@@ -4386,7 +4386,7 @@
     "defaultMessage": "{count} {countPlural, plural, one {vez jugado recientemente} other {veces jugado recientemente}}"
   },
   "project.recent-plays.tooltip": {
-    "defaultMessage": "{count} {countPlural, plural, one {vez jugado recientemente} other {veces jugado recientemente}} de Modrinth en las últimas 2 semanas"
+    "defaultMessage": "{count} {countPlural, plural, one {vez jugado recientemente} other {veces jugado recientemente}} de Ballant en las últimas 2 semanas"
   },
   "project.server.customModpackTooltip": {
     "defaultMessage": "Este proyecto utiliza un modpack personalizado"
@@ -4731,7 +4731,7 @@
     "defaultMessage": "Tu proyecto tiene múltiples entornos"
   },
   "project.settings.environment.notice.review-options.description": {
-    "defaultMessage": "Acabamos de actualizar el sistema de Entornos en Modrinth y ahora hay nuevas opciones disponibles. Asegúrate de seleccionar la opción correcta a continuación y haz clic en \"Verificar\" al terminar."
+    "defaultMessage": "Acabamos de actualizar el sistema de Entornos en Ballant y ahora hay nuevas opciones disponibles. Asegúrate de seleccionar la opción correcta a continuación y haz clic en \"Verificar\" al terminar."
   },
   "project.settings.environment.notice.review-options.title": {
     "defaultMessage": "Por favor revise las opciones a continuación"
@@ -5070,13 +5070,13 @@
     "defaultMessage": "Loader"
   },
   "search.photosensitivity-warning-modal.body.1": {
-    "defaultMessage": "No podemos garantizar que todo el contenido de Modrinth haya sido etiquetado apropiadamente."
+    "defaultMessage": "No podemos garantizar que todo el contenido de Ballant haya sido etiquetado apropiadamente."
   },
   "search.photosensitivity-warning-modal.body.2": {
-    "defaultMessage": "Las etiquetas de contenido para los activadores de fotosensibilidad son autoasignadas por los creadores que suben su contenido a Modrinth. Estos proyectos no han pasado por ninguna prueba de seguridad."
+    "defaultMessage": "Las etiquetas de contenido para los activadores de fotosensibilidad son autoasignadas por los creadores que suben su contenido a Ballant. Estos proyectos no han pasado por ninguna prueba de seguridad."
   },
   "search.photosensitivity-warning-modal.body.3": {
-    "defaultMessage": "El uso de cualquier contenido en Modrinth es bajo tu propio riesgo. ¡Por favor, mantente seguro! 💚"
+    "defaultMessage": "El uso de cualquier contenido en Ballant es bajo tu propio riesgo. ¡Por favor, mantente seguro! 💚"
   },
   "search.photosensitivity-warning-modal.dont-show-again": {
     "defaultMessage": "No mostrar esto de nuevo"
@@ -5112,7 +5112,7 @@
     "defaultMessage": "Esto elimina la instancia compartida y desactiva sus enlaces de invitación. Los jugadores dejarán de recibir actualizaciones de contenido compartido. Tu servidor y su contenido seguirán disponibles."
   },
   "server.settings.sharing.unpublish-description": {
-    "defaultMessage": "Elimina la instancia compartida de este servidor de Modrinth y deja de enviar actualizaciones de contenido a los jugadores. Tu servidor y su contenido no se verán afectados."
+    "defaultMessage": "Elimina la instancia compartida de este servidor de Ballant y deja de enviar actualizaciones de contenido a los jugadores. Tu servidor y su contenido no se verán afectados."
   },
   "servers.access-page.activity-log-filter.action-group.backups": {
     "defaultMessage": "Backups"
@@ -6102,7 +6102,7 @@
     "defaultMessage": "Actualización de contenido del servidor en curso"
   },
   "servers.curseforge-files-review.body": {
-    "defaultMessage": "{count, plural, one {# archivo} other {# archivos}} de este modpack {count, plural, one {no está publicado} other {no están publicados}} en Modrinth, o no podemos determinar si {count, plural, one {debe} other {deben}} instalarse en el servidor, estar disponibles para los jugadores o ambos. Revisa y completa {count, plural, one {este archivo} other {estos archivos}} en la columna <bold>Activado para</bold>."
+    "defaultMessage": "{count, plural, one {# archivo} other {# archivos}} de este modpack {count, plural, one {no está publicado} other {no están publicados}} en Ballant, o no podemos determinar si {count, plural, one {debe} other {deben}} instalarse en el servidor, estar disponibles para los jugadores o ambos. Revisa y completa {count, plural, one {este archivo} other {estos archivos}} en la columna <bold>Activado para</bold>."
   },
   "servers.curseforge-files-review.header": {
     "defaultMessage": "Revisar archivos del modpack"
@@ -6186,13 +6186,13 @@
     "defaultMessage": "No uses su nombre de usuario de Minecraft."
   },
   "servers.grant-access-modal.target.label": {
-    "defaultMessage": "Nombre de usuario de Modrinth"
+    "defaultMessage": "Nombre de usuario de Ballant"
   },
   "servers.grant-access-modal.target.no-suggestions": {
     "defaultMessage": "No se han encontrado usuarios coincidentes."
   },
   "servers.grant-access-modal.target.placeholder": {
-    "defaultMessage": "Introduce el nombre de usuario de Modrinth"
+    "defaultMessage": "Introduce el nombre de usuario de Ballant"
   },
   "servers.installing-banner.description.applying": {
     "defaultMessage": "Aplicando los cambios de instalación..."
@@ -6300,7 +6300,7 @@
     "defaultMessage": "Más información"
   },
   "servers.list-empty.modrinth-hosting-label": {
-    "defaultMessage": "Modrinth Hosting"
+    "defaultMessage": "Ballant Hosting"
   },
   "servers.list-empty.new-server-button": {
     "defaultMessage": "Nuevo servidor"
@@ -6315,13 +6315,13 @@
     "defaultMessage": "Instala mod en un clic"
   },
   "servers.list-empty.play-with-friends-description": {
-    "defaultMessage": "Invita amigos a jugar a tu servidor con un clic desde la aplicación de Modrinth."
+    "defaultMessage": "Invita amigos a jugar a tu servidor con un clic desde la aplicación de Ballant."
   },
   "servers.list-empty.play-with-friends-title": {
     "defaultMessage": "Juega con amigos"
   },
   "servers.list-empty.sign-in-button": {
-    "defaultMessage": "Iniciar sesión en Modrinth"
+    "defaultMessage": "Iniciar sesión en Ballant"
   },
   "servers.list-empty.simple-setup-description": {
     "defaultMessage": "Prepara tu servidor tal como si fuera un mundo de un solo jugador."
@@ -6375,7 +6375,7 @@
     "defaultMessage": "Tu suscripción será cancelada el <date>{formattedDate}</date>. "
   },
   "servers.listing.notice.suspended": {
-    "defaultMessage": "Tu servidor ha sido suspendido. Por favor contacta al Soporte de Modrinth para más información."
+    "defaultMessage": "Tu servidor ha sido suspendido. Por favor contacta al Soporte de Ballant para más información."
   },
   "servers.listing.notice.upgrading": {
     "defaultMessage": "El hardware de tu servidor está siendo actualizado y volverá a estar en línea en breve."
@@ -6438,7 +6438,7 @@
     "defaultMessage": "Subida en progreso"
   },
   "servers.manage.contact-support-button": {
-    "defaultMessage": "Contactar al Soporte de Modrinth"
+    "defaultMessage": "Contactar al Soporte de Ballant"
   },
   "servers.manage.error.alert-notice": {
     "defaultMessage": "Nuestros sistemas alertan automáticamente a nuestro equipo cuando hay un problema. Ya estamos trabajando para que vuelvan a estar en línea."
@@ -6450,10 +6450,10 @@
     "defaultMessage": "Detalles del error:"
   },
   "servers.manage.error.queue-notice": {
-    "defaultMessage": "Si has adquirido un servidor de Modrinth Hosting recientemente, está en una lista de espera y aparecerá aquí cuando esté preparado. <warning>No intentes realizar la compra de otro servidor.</warning>"
+    "defaultMessage": "Si has adquirido un servidor de Ballant Hosting recientemente, está en una lista de espera y aparecerá aquí cuando esté preparado. <warning>No intentes realizar la compra de otro servidor.</warning>"
   },
   "servers.manage.error.support-notice": {
-    "defaultMessage": "Si requieres soporte personalizado sobre el estatus de tu servidor, por favor contacta al Soporte de Modrinth."
+    "defaultMessage": "Si requieres soporte personalizado sobre el estatus de tu servidor, por favor contacta al Soporte de Ballant."
   },
   "servers.manage.error.title": {
     "defaultMessage": "No se pudieron cargar los servidores"
@@ -6498,7 +6498,7 @@
     "defaultMessage": "Refrescar"
   },
   "servers.manage.resubscribe-error.text": {
-    "defaultMessage": "Un error ha ocurrido al renovar la suscripción de tu servidor de Modrinth."
+    "defaultMessage": "Un error ha ocurrido al renovar la suscripción de tu servidor de Ballant."
   },
   "servers.manage.resubscribe-error.title": {
     "defaultMessage": "Error de renovación"
@@ -6519,7 +6519,7 @@
     "defaultMessage": "Buscar {count} {count, plural,one {servidor} other {servidores}}..."
   },
   "servers.manage.servers-title": {
-    "defaultMessage": "Servidores de Modrinth"
+    "defaultMessage": "Servidores de Ballant"
   },
   "servers.manage.suspended.go-to-admin-billing": {
     "defaultMessage": "Ir a la facturación de administración"
@@ -6552,10 +6552,10 @@
     "defaultMessage": "La prueba de tu servidor Medal ha finalizado y tu servidor ha sido suspendido. Por favor, mejora tu plan para seguir usándolo."
   },
   "servers.medal-listing.notice.suspended": {
-    "defaultMessage": "Tu servidor ha sido suspendido. Por favor actualiza tu información de facturación o contacta al Soporte de Modrinth para más información."
+    "defaultMessage": "Tu servidor ha sido suspendido. Por favor actualiza tu información de facturación o contacta al Soporte de Ballant para más información."
   },
   "servers.medal-listing.notice.suspended-with-reason": {
-    "defaultMessage": "Tu servidor ha sido suspendido por: {reason}. Por favor actualiza tu información de facturación o contacta al Soporte de Modrinth para más información."
+    "defaultMessage": "Tu servidor ha sido suspendido por: {reason}. Por favor actualiza tu información de facturación o contacta al Soporte de Ballant para más información."
   },
   "servers.medal-listing.notice.upgrading": {
     "defaultMessage": "El hardware de tu servidor está siendo actualizado y volverá a estar en línea en breve."
@@ -6669,7 +6669,7 @@
     "defaultMessage": "Copiar dirección del servidor"
   },
   "servers.play.card.app.description": {
-    "defaultMessage": "La forma más fácil de jugar es con la aplicación de Modrinth, que instala automáticamente todo el contenido necesario para ti y los jugadores de tu servidor."
+    "defaultMessage": "La forma más fácil de jugar es con la aplicación de Ballant, que instala automáticamente todo el contenido necesario para ti y los jugadores de tu servidor."
   },
   "servers.play.card.app.invite-button": {
     "defaultMessage": "Invitar jugadores"
@@ -6678,7 +6678,7 @@
     "defaultMessage": "Jugar en el servidor"
   },
   "servers.play.card.app.title": {
-    "defaultMessage": "Jugar con la aplicación de Modrinth"
+    "defaultMessage": "Jugar con la aplicación de Ballant"
   },
   "servers.play.card.launcher.description": {
     "defaultMessage": "Instala el contenido necesario usando tu lanzador preferido y luego añade la dirección del servidor dentro del juego para unirte."
@@ -6798,7 +6798,7 @@
     "defaultMessage": "Iniciar el servidor enviará estos cambios a todos los jugadores invitados. Se les pedirá que actualicen su instancia la próxima vez que jueguen."
   },
   "servers.purchase.notification.success.text": {
-    "defaultMessage": "Tu compra de Servidores de Modrinth fue completada exitosamente."
+    "defaultMessage": "Tu compra de Servidores de Ballant fue completada exitosamente."
   },
   "servers.purchase.notification.success.title": {
     "defaultMessage": "Compra exitosa"
@@ -6900,7 +6900,7 @@
     "defaultMessage": "¿Dónde le gustaría que estuviera ubicado su servidor?"
   },
   "servers.region.region-unsupported": {
-    "defaultMessage": "¿Tu región no aparece en la lista? <link>¡Dinos dónde te gustaría ver los servidores Modrinth la próxima vez!</link>"
+    "defaultMessage": "¿Tu región no aparece en la lista? <link>¡Dinos dónde te gustaría ver los servidores Ballant la próxima vez!</link>"
   },
   "servers.region.southeast-asia": {
     "defaultMessage": "Singapur"
@@ -7086,7 +7086,7 @@
     "defaultMessage": "Configurar servidor"
   },
   "servers.setup.onboarding.step.choose.description": {
-    "defaultMessage": "Selecciona tu modpack favorito de Modrinth, o elige un loader y añade los mods que quiera."
+    "defaultMessage": "Selecciona tu modpack favorito de Ballant, o elige un loader y añade los mods que quiera."
   },
   "servers.setup.onboarding.step.choose.title": {
     "defaultMessage": "Elige que jugar"
@@ -7098,7 +7098,7 @@
     "defaultMessage": "Configure tu mundo"
   },
   "servers.setup.onboarding.step.invite-friends.description": {
-    "defaultMessage": "Invita a tus amigos a tu servidor con un enlace y deja que se unan con un solo clic desde la aplicación de Modrinth."
+    "defaultMessage": "Invita a tus amigos a tu servidor con un enlace y deja que se unan con un solo clic desde la aplicación de Ballant."
   },
   "servers.setup.onboarding.step.invite-friends.title": {
     "defaultMessage": "Invita a tus amigos"
@@ -7110,7 +7110,7 @@
     "defaultMessage": "Tu servidor está listo. ¡Esto es lo que necesitas hacer para empezar a jugar!"
   },
   "servers.setup.onboarding.welcome.title": {
-    "defaultMessage": "¡Bienvenido a Modrinth Hosting!"
+    "defaultMessage": "¡Bienvenido a Ballant Hosting!"
   },
   "servers.setup.rate-limit.text": {
     "defaultMessage": "Se ha alcanzado el límite de solicitudes. Inténtalo de nuevo más tarde."
@@ -7152,7 +7152,7 @@
     "defaultMessage": "Pausar vídeo"
   },
   "servers.sharing-update.purchase-description": {
-    "defaultMessage": "Obtén un servidor y compártelo directamente con amigos. Cuando acepten en la aplicación de Modrinth, crearemos una instancia para ellos gestionada por tu servidor."
+    "defaultMessage": "Obtén un servidor y compártelo directamente con amigos. Cuando acepten en la aplicación de Ballant, crearemos una instancia para ellos gestionada por tu servidor."
   },
   "servers.sharing-update.resume": {
     "defaultMessage": "Reanudar"
@@ -7221,16 +7221,16 @@
     "defaultMessage": "+ impuestos"
   },
   "settings.billing.charges.product.medal-trial": {
-    "defaultMessage": "Modrinth Hosting - Prueba de Medal"
+    "defaultMessage": "Ballant Hosting - Prueba de Medal"
   },
   "settings.billing.charges.product.midas": {
-    "defaultMessage": "Modrinth Plus"
+    "defaultMessage": "Ballant Plus"
   },
   "settings.billing.charges.product.pyro": {
-    "defaultMessage": "Modrinth Hosting"
+    "defaultMessage": "Ballant Hosting"
   },
   "settings.billing.charges.product.unknown": {
-    "defaultMessage": "Compra de Modrinth"
+    "defaultMessage": "Compra de Ballant"
   },
   "settings.billing.charges.status.cancelled": {
     "defaultMessage": "Cancelado"
@@ -7299,7 +7299,7 @@
     "defaultMessage": "Renderizado avanzado"
   },
   "settings.display.sidebar.external-links-new-tab.description": {
-    "defaultMessage": "Haz que los enlaces que van fuera de Modrinth se abran en una nueva pestaña. Independientemente de esta configuración, los enlaces del mismo dominio y los de las descripciones en Markdown se abrirán en la misma pestaña, y los enlaces de anuncios y de páginas de edición se abrirán en una nueva pestaña."
+    "defaultMessage": "Haz que los enlaces que van fuera de Ballant se abran en una nueva pestaña. Independientemente de esta configuración, los enlaces del mismo dominio y los de las descripciones en Markdown se abrirán en la misma pestaña, y los enlaces de anuncios y de páginas de edición se abrirán en una nueva pestaña."
   },
   "settings.display.sidebar.external-links-new-tab.title": {
     "defaultMessage": "Abrir enlaces externos en una nueva pestaña"
@@ -7320,7 +7320,7 @@
     "defaultMessage": "Oscuro"
   },
   "settings.display.theme.description": {
-    "defaultMessage": "Selecciona tu tema de color preferido a través de Modrinth."
+    "defaultMessage": "Selecciona tu tema de color preferido a través de Ballant."
   },
   "settings.display.theme.light": {
     "defaultMessage": "Luz"
@@ -7344,7 +7344,7 @@
     "defaultMessage": "Usa este tema dondequiera que inicies sesión. Desactívalo para mantener un tema separado en este dispositivo."
   },
   "settings.display.theme.sync-across-devices.sign-in-tooltip": {
-    "defaultMessage": "Iniciar sesión en Modrinth para sincronizar el tema"
+    "defaultMessage": "Iniciar sesión en Ballant para sincronizar el tema"
   },
   "settings.display.theme.system": {
     "defaultMessage": "Sincronizar con el sistema"
@@ -7365,7 +7365,7 @@
     "defaultMessage": "Resultados de búsqueda"
   },
   "settings.language.coverage.app-tooltip": {
-    "defaultMessage": "Acerca de {percentage}% de la aplicación de Modrinth está disponible en este idioma."
+    "defaultMessage": "Acerca de {percentage}% de la aplicación de Ballant está disponible en este idioma."
   },
   "settings.language.coverage.label": {
     "defaultMessage": "{percentage}% soportado"
@@ -7401,7 +7401,7 @@
     "defaultMessage": "Tokens de acceso personal"
   },
   "settings.preferences.update-failed.description": {
-    "defaultMessage": "Su configuración no pudo guardarse en su cuenta de Modrinth. Inténtelo de nuevo."
+    "defaultMessage": "Su configuración no pudo guardarse en su cuenta de Ballant. Inténtelo de nuevo."
   },
   "settings.preferences.update-failed.title": {
     "defaultMessage": "Error al sincronizar la configuración"
@@ -7419,7 +7419,7 @@
     "defaultMessage": "Foto de perfil"
   },
   "settings.profile.public-information.description": {
-    "defaultMessage": "La información de tu perfil está <profile-link>visible públicamente en Modrinth</profile-link> y a la <docs-link>Modrinth API</docs-link>."
+    "defaultMessage": "La información de tu perfil está <profile-link>visible públicamente en Ballant</profile-link> y a la <docs-link>Ballant API</docs-link>."
   },
   "settings.profile.refresh": {
     "defaultMessage": "Actualizar perfil"
@@ -7431,10 +7431,10 @@
     "defaultMessage": "Ocurrió un error al actualizar tu perfil. Por favor intenta de nuevo."
   },
   "settings.profile.sign-in-required.description": {
-    "defaultMessage": "Inicia sesión con una cuenta de Modrinth para editar tu perfil público."
+    "defaultMessage": "Inicia sesión con una cuenta de Ballant para editar tu perfil público."
   },
   "settings.profile.sign-in-required.title": {
-    "defaultMessage": "Cuenta de Modrinth requerida"
+    "defaultMessage": "Cuenta de Ballant requerida"
   },
   "settings.profile.username.change": {
     "defaultMessage": "Cambiar nombre de usuario"
@@ -7452,7 +7452,7 @@
     "defaultMessage": "Usuario"
   },
   "settings.social.blocked-users.description": {
-    "defaultMessage": "Estos son los usuarios que bloqueaste en Modrinth. Ellos no pueden:"
+    "defaultMessage": "Estos son los usuarios que bloqueaste en Ballant. Ellos no pueden:"
   },
   "settings.social.blocked-users.empty": {
     "defaultMessage": "No bloqueaste a nadie."
@@ -7467,7 +7467,7 @@
     "defaultMessage": "Enviar solicitudes de amistad"
   },
   "settings.social.blocked-users.restriction.hosting": {
-    "defaultMessage": "Invitarte a gestionar un servidor de Modrinth Hosting"
+    "defaultMessage": "Invitarte a gestionar un servidor de Ballant Hosting"
   },
   "settings.social.blocked-users.restriction.shared-instances": {
     "defaultMessage": "Invitarte a instancias compartidas"
@@ -7491,13 +7491,13 @@
     "defaultMessage": "Avatar de {username}"
   },
   "settings.social.friend-requests.description": {
-    "defaultMessage": "Controla quien puede enviarte solicitudes de amistad en Modrinth."
+    "defaultMessage": "Controla quien puede enviarte solicitudes de amistad en Ballant."
   },
   "settings.social.friend-requests.title": {
     "defaultMessage": "Solicitudes de amistad"
   },
   "settings.social.hosting-access.description": {
-    "defaultMessage": "Controla quién puede invitarte a administrar un servidor de Modrinth."
+    "defaultMessage": "Controla quién puede invitarte a administrar un servidor de Ballant."
   },
   "settings.social.hosting-access.title": {
     "defaultMessage": "Invitaciones de acceso a servidores"
@@ -7530,10 +7530,10 @@
     "defaultMessage": "Invitaciones de Instancias compartidas"
   },
   "settings.social.sign-in-required.description": {
-    "defaultMessage": "Puedes controlar quien puede interactuar contigo, y gestionar los usuarios bloqueados con una cuenta de Modrinth"
+    "defaultMessage": "Puedes controlar quien puede interactuar contigo, y gestionar los usuarios bloqueados con una cuenta de Ballant"
   },
   "settings.social.sign-in-required.title": {
-    "defaultMessage": "Cuenta de Modrinth requerida"
+    "defaultMessage": "Cuenta de Ballant requerida"
   },
   "settings.social.title": {
     "defaultMessage": "Social"
@@ -7632,7 +7632,7 @@
     "defaultMessage": "Guardar"
   },
   "sharing.invite-players-modal.search-placeholder": {
-    "defaultMessage": "Introduce el nombre de usuario de Modrinth"
+    "defaultMessage": "Introduce el nombre de usuario de Ballant"
   },
   "sharing.invite-players-modal.update-invite-link-failed-title": {
     "defaultMessage": "No se pudo actualizar el enlace de invitación"
@@ -8223,19 +8223,19 @@
     "defaultMessage": "Malware suele distribuir a través de archivos de mods compartidos en plataformas como Discord."
   },
   "unknown-file-warning-modal.mod-warning-body": {
-    "defaultMessage": " no está publicado en Modrinth. Te recomendamos instalar archivos de fuentes de confianza."
+    "defaultMessage": " no está publicado en Ballant. Te recomendamos instalar archivos de fuentes de confianza."
   },
   "unknown-file-warning-modal.mod-warning-title": {
     "defaultMessage": "Advertencia de archivo desconocido"
   },
   "unknown-file-warning-modal.modpack-warning-body": {
-    "defaultMessage": " contiene archivos que no están publicados en Modrinth. Te recomendamos instalar archivos de fuentes de confianza."
+    "defaultMessage": " contiene archivos que no están publicados en Ballant. Te recomendamos instalar archivos de fuentes de confianza."
   },
   "unknown-file-warning-modal.modpack-warning-title": {
     "defaultMessage": "Advertencia de archivos desconocidos"
   },
   "unknown-file-warning-modal.reviewed-files": {
-    "defaultMessage": "Los archivos que no están publicados en Modrinth no son revisados."
+    "defaultMessage": "Los archivos que no están publicados en Ballant no son revisados."
   },
   "unknown-file-warning-modal.sandbox-and-install": {
     "defaultMessage": "Aislar e instalar"
@@ -8373,16 +8373,16 @@
     "defaultMessage": "Editar versiones y añadir archivos a las versiones"
   },
   "user.profile.badge.alpha.about.1": {
-    "defaultMessage": "Este usuario ha estado presente desde la Alpha de Modrinth, la cuál terminó en noviembre de 2020."
+    "defaultMessage": "Este usuario ha estado presente desde la Alpha de Ballant, la cuál terminó en noviembre de 2020."
   },
   "user.profile.badge.alpha.name": {
     "defaultMessage": "Alpha Tester"
   },
   "user.profile.badge.beta.about.1": {
-    "defaultMessage": "Este usuario ha estado presente desde la Beta de Modrinth, la cuál terminó en febrero de 2022."
+    "defaultMessage": "Este usuario ha estado presente desde la Beta de Ballant, la cuál terminó en febrero de 2022."
   },
   "user.profile.badge.beta.link": {
-    "defaultMessage": "Haz click para leer sobre el lanzamiento de Modrinth Beta."
+    "defaultMessage": "Haz click para leer sobre el lanzamiento de Ballant Beta."
   },
   "user.profile.badge.beta.name": {
     "defaultMessage": "Beta Tester"
@@ -8394,67 +8394,67 @@
     "defaultMessage": "{download_sum} Descargas"
   },
   "user.profile.badge.early-datapack-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos Data Pack en Modrinth antes de que lo lanzáramos en Enero de 2023."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos Data Pack en Ballant antes de que lo lanzáramos en Enero de 2023."
   },
   "user.profile.badge.early-datapack-adopter.name": {
     "defaultMessage": "Adoptador temprano de Data Pack"
   },
   "user.profile.badge.early-modpack-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de modpack en Modrinth antes de que los lanzáramos en Mayo de 2022."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de modpack en Ballant antes de que los lanzáramos en Mayo de 2022."
   },
   "user.profile.badge.early-modpack-adopter.name": {
     "defaultMessage": "Adoptador temprano de los Modpacks"
   },
   "user.profile.badge.early-plugin-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de plugins en Modrinth antes de que los lanzáramos en Agosto de 2022."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de plugins en Ballant antes de que los lanzáramos en Agosto de 2022."
   },
   "user.profile.badge.early-plugin-adopter.name": {
     "defaultMessage": "Adaptador temprano de los plugins"
   },
   "user.profile.badge.early-resourcepack-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de resource packs en Modrinth antes de que los lanzáramos en Agosto de 2022."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de resource packs en Ballant antes de que los lanzáramos en Agosto de 2022."
   },
   "user.profile.badge.early-resourcepack-adopter.name": {
     "defaultMessage": "Adoptador temprano de los Resource Packs"
   },
   "user.profile.badge.early-server-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de Servidores en Modrinth antes de que los lanzáramos en Marzo de 2026."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos de Servidores en Ballant antes de que los lanzáramos en Marzo de 2026."
   },
   "user.profile.badge.early-server-adopter.name": {
     "defaultMessage": "Adaptador temprano de los servidores"
   },
   "user.profile.badge.early-shader-adopter.about.1": {
-    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos Shaders en Modrinth antes de que los lanzáramos en Enero de 2023."
+    "defaultMessage": "Este usuario nos ayudó en la prueba de los proyectos Shaders en Ballant antes de que los lanzáramos en Enero de 2023."
   },
   "user.profile.badge.early-shader-adopter.name": {
     "defaultMessage": "Adaptador temprano de los shaders"
   },
   "user.profile.badge.hosting-alpha.about.1": {
-    "defaultMessage": "Este usuario participó en una prueba de alpha cerrada de Modrinth Hosting antes de que lanzamos la beta en Noviembre de 2024."
+    "defaultMessage": "Este usuario participó en una prueba de alpha cerrada de Ballant Hosting antes de que lanzamos la beta en Noviembre de 2024."
   },
   "user.profile.badge.hosting-alpha.name": {
-    "defaultMessage": "Alpha Tester de Modrinth Hosting"
+    "defaultMessage": "Alpha Tester de Ballant Hosting"
   },
   "user.profile.badge.moderator.about.1": {
-    "defaultMessage": "Este usuario trabaja para Modrinth como Moderador de Contenido."
+    "defaultMessage": "Este usuario trabaja para Ballant como Moderador de Contenido."
   },
   "user.profile.badge.moderator.about.2": {
-    "defaultMessage": "Los Moderadores de Contenido en Modrinth revisan proyectos, ayudan con reportes y mantienen a Modrinth un lugar seguro."
+    "defaultMessage": "Los Moderadores de Contenido en Ballant revisan proyectos, ayudan con reportes y mantienen a Ballant un lugar seguro."
   },
   "user.profile.badge.moderator.name": {
     "defaultMessage": "Moderador de Contenido"
   },
   "user.profile.badge.plus.about.1": {
-    "defaultMessage": "Este usuario está haciendo un esfuerzo adicional para apoyar a Modrinth y a los creadores de la plataforma."
+    "defaultMessage": "Este usuario está haciendo un esfuerzo adicional para apoyar a Ballant y a los creadores de la plataforma."
   },
   "user.profile.badge.plus.link": {
     "defaultMessage": "Haz click para saber más de como puedes volverte miembro."
   },
   "user.profile.badge.plus.name": {
-    "defaultMessage": "Miembro de Modrinth+"
+    "defaultMessage": "Miembro de Ballant+"
   },
   "user.profile.badge.pride.about.1": {
-    "defaultMessage": "Este usuario participó en al menos uno de las Fundaciones Orgullo de Modrinth para la comunidad LGBTQ+."
+    "defaultMessage": "Este usuario participó en al menos uno de las Fundaciones Orgullo de Ballant para la comunidad LGBTQ+."
   },
   "user.profile.badge.pride.link": {
     "defaultMessage": "Haz click para ver la última Fundación Orgullo."
@@ -8463,10 +8463,10 @@
     "defaultMessage": "Soporte de la Fundacion Orgullo"
   },
   "user.profile.badge.staff.about.1": {
-    "defaultMessage": "Este usuario trabaja para Modrinth."
+    "defaultMessage": "Este usuario trabaja para Ballant."
   },
   "user.profile.badge.staff.name": {
-    "defaultMessage": "Equipo de Modrinth"
+    "defaultMessage": "Equipo de Ballant"
   },
   "user.role.moderator": {
     "defaultMessage": "Moderador de contenido"

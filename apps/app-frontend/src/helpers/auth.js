@@ -34,6 +34,15 @@ export async function login() {
 }
 
 /**
+ * Sign in with an offline (non-premium) account.
+ *
+ * @param {string} username
+ */
+export async function login_offline(username) {
+	return await invoke('plugin:auth|login_offline', { username })
+}
+
+/**
  * Retrieves the default user
  * @return {Promise<UUID | undefined>}
  */

@@ -75,7 +75,7 @@
     "message": "Échec de l'installation de Minecraft"
   },
   "app.action-bar.install.summary.modrinth-unreachable": {
-    "message": "Impossible d'accéder à Modrinth"
+    "message": "Impossible d'accéder à Ballant"
   },
   "app.action-bar.install.summary.no-write-permission": {
     "message": "Autorisation d'écriture refusée"
@@ -132,7 +132,7 @@
     "message": "Tout accepter"
   },
   "app.ads-consent.body": {
-    "message": "Les publicités rendent Modrinth possible et rémunèrent les créateurs. Nos partenaires peuvent stocker des cookies ou y accéder au sein de l'application afin de personnaliser les publicités et de mesurer les performances."
+    "message": "Les publicités rendent Ballant possible et rémunèrent les créateurs. Nos partenaires peuvent stocker des cookies ou y accéder au sein de l'application afin de personnaliser les publicités et de mesurer les performances."
   },
   "app.ads-consent.manage": {
     "message": "Gérer les préférences"
@@ -141,7 +141,7 @@
     "message": "Tout refuser"
   },
   "app.ads-consent.title": {
-    "message": "Votre vie privée et comment les publicités soutiennent Modrinth"
+    "message": "Votre vie privée et comment les publicités soutiennent Ballant"
   },
   "app.appearance-settings.compact-mode.description": {
     "message": "Afficher les instances de la bibliothèque dans une disposition compacte."
@@ -186,7 +186,7 @@
     "message": "Cache la barre latérale droite"
   },
   "app.appearance-settings.unknown-pack-warning.description": {
-    "message": "Montre un avertissement de sécurité avant d'installer un Modrinth Pack (.mrpack) qui n'est pas sur Modrinth."
+    "message": "Montre un avertissement de sécurité avant d'installer un Ballant Pack (.mrpack) qui n'est pas sur Ballant."
   },
   "app.appearance-settings.unknown-pack-warning.title": {
     "message": "M'avertir avant d'installer des modpacks inconnus"
@@ -204,7 +204,7 @@
     "message": "Accueil et contenu"
   },
   "app.behavior-settings.hidden-instances.description": {
-    "message": "Les instances que vous avez masquées de votre bibliothèque sur cet appareil. Les instances masquées ne sont pas synchronisées avec votre compte Modrinth."
+    "message": "Les instances que vous avez masquées de votre bibliothèque sur cet appareil. Les instances masquées ne sont pas synchronisées avec votre compte Ballant."
   },
   "app.behavior-settings.hidden-instances.empty": {
     "message": "Vous n'avez pas encore masqué d'instances."
@@ -231,7 +231,7 @@
     "message": "Utilisez ces paramètres de comportement partout où vous êtes connecté·e. Désactivez cette option pour conserver des paramètres séparés sur cet appareil."
   },
   "app.behavior-settings.sync-across-devices.signed-out-tooltip": {
-    "message": "Connectez-vous à un compte Modrinth pour synchroniser vos paramètres."
+    "message": "Connectez-vous à un compte Ballant pour synchroniser vos paramètres."
   },
   "app.behavior-settings.sync-across-devices.title": {
     "message": "Synchroniser le comportement entre les appareils"
@@ -489,7 +489,7 @@
     "message": "Appliquer ces paramètres partout où vous êtes connecté·e. Désactivez cette option pour conserver des paramètres distincts sur cet appareil."
   },
   "app.features-settings.sync-across-devices.signed-out-tooltip": {
-    "message": "Connectez-vous à un compte Modrinth pour synchroniser les paramètres."
+    "message": "Connectez-vous à un compte Ballant pour synchroniser les paramètres."
   },
   "app.features-settings.sync-across-devices.title": {
     "message": "Synchroniser les fonctionnalités entre les appareils"
@@ -525,13 +525,13 @@
     "message": "Lancement rapide"
   },
   "app.hosting.update-required.description": {
-    "message": "Vous avez besoin de mettre à jour pour utiliser Modrinth Hosting via Ballant"
+    "message": "Vous avez besoin de mettre à jour pour utiliser Ballant Hosting via Ballant"
   },
   "app.hosting.update-required.download": {
     "message": "Télécharger pour mettre à jour"
   },
   "app.hosting.update-required.rinthbot-alt": {
-    "message": "Modrinth Bot excité"
+    "message": "Ballant Bot excité"
   },
   "app.hosting.update-required.title": {
     "message": "Mise à jour de Ballant requise"
@@ -891,13 +891,13 @@
     "message": "Se connecter en tant que"
   },
   "app.instance.shared-instance-wrong-account.signed-out-header": {
-    "message": "Vous devez vous connecter à Modrinth"
+    "message": "Vous devez vous connecter à Ballant"
   },
   "app.instance.shared-instance-wrong-account.user-admonition-body-v2": {
     "message": "pour recevoir des mises à jour pour cette instance partagée."
   },
   "app.instance.shared-instance-wrong-account.warning-header": {
-    "message": "Vous utilisez le mauvais compte Modrinth"
+    "message": "Vous utilisez le mauvais compte Ballant"
   },
   "app.instance.shortcut.created": {
     "message": "Raccourci créé"
@@ -1383,7 +1383,7 @@
     "message": "Bibliothèque"
   },
   "app.library.unpublish-and-leave-shared-instances.modal.admonition-body": {
-    "message": "{unpublishCount, plural, one {L'instance partagée que vous possédez sera supprimée des serveurs de Modrinth, et les personnes qui l'utilisent} other {Les # instances partagées que vous possédez seront supprimées des serveurs de Modrinth, et les personnes qui les utilisent}} ne recevront plus de mises à jour. {leaveCount, plural, one {Vous perdrez l'accès à l'autre instance partagée et aurez besoin d'une nouvelle invitation pour la rejoindre.} other {Vous perdrez l'accès aux # autres instances partagées et aurez besoin d'une nouvelle invitation pour les rejoindre.}} Elles seront toutes retirées de votre bibliothèque."
+    "message": "{unpublishCount, plural, one {L'instance partagée que vous possédez sera supprimée des serveurs de Ballant, et les personnes qui l'utilisent} other {Les # instances partagées que vous possédez seront supprimées des serveurs de Ballant, et les personnes qui les utilisent}} ne recevront plus de mises à jour. {leaveCount, plural, one {Vous perdrez l'accès à l'autre instance partagée et aurez besoin d'une nouvelle invitation pour la rejoindre.} other {Vous perdrez l'accès aux # autres instances partagées et aurez besoin d'une nouvelle invitation pour les rejoindre.}} Elles seront toutes retirées de votre bibliothèque."
   },
   "app.library.unpublish-and-leave-shared-instances.modal.admonition-header": {
     "message": "Dépublier et quitter les instances partagées"
@@ -1392,7 +1392,7 @@
     "message": "{count, plural, one {Dépublier et quitter # instance partagée} other {Dépublier et quitter # instances partagées}}"
   },
   "app.library.unpublish-shared-instance.modal.admonition-body": {
-    "message": "{count, plural, one {Cela supprime l'instance partagée des serveurs de Modrinth. Les personnes qui l'utilisent dans l'application Modrinth cesseront de recevoir des mises à jour, et elles seront retirées de votre bibliothèque.} other {Cela supprime ces instances partagées des serveurs de Modrinth. Les personnes qui les utilisent dans l'application Modrinth cesseront de recevoir des mises à jour, et elles seront retirées de votre bibliothèque.}}"
+    "message": "{count, plural, one {Cela supprime l'instance partagée des serveurs de Ballant. Les personnes qui l'utilisent dans l'application Ballant cesseront de recevoir des mises à jour, et elles seront retirées de votre bibliothèque.} other {Cela supprime ces instances partagées des serveurs de Ballant. Les personnes qui les utilisent dans l'application Ballant cesseront de recevoir des mises à jour, et elles seront retirées de votre bibliothèque.}}"
   },
   "app.library.unpublish-shared-instance.modal.admonition-header": {
     "message": "{count, plural, one {Dépublication de l'instance partagée} other {Dépublication # instances partagées}}"
@@ -1431,10 +1431,10 @@
     "message": "Installer"
   },
   "app.modal.install-to-play.invite-warning": {
-    "message": "Cette invitation a été crée par un autre utilisateur Modrinth, pas par Modrinth. N'acceptez que les invitations de personnes en qui vous avez confiance."
+    "message": "Cette invitation a été crée par un autre utilisateur Ballant, pas par Ballant. N'acceptez que les invitations de personnes en qui vous avez confiance."
   },
   "app.modal.install-to-play.invite-warning-with-creator": {
-    "message": "Cette invitation a été crée par <creator>{username}</creator>, pas par Modrinth. N'acceptez que les invitations de personnes en qui vous avez confiance."
+    "message": "Cette invitation a été crée par <creator>{username}</creator>, pas par Ballant. N'acceptez que les invitations de personnes en qui vous avez confiance."
   },
   "app.modal.install-to-play.managed-content.modpack-header": {
     "message": "Contenu du modpack"
@@ -1473,7 +1473,7 @@
     "message": "Pour des demandes de support, contactez notre <support-link>équipe de support</support-link>. Pour signaler des bugs, ouvrez <github-link>une issue Github</github-link>."
   },
   "app.modal.install-to-play.reviewed-files": {
-    "message": "Les fichiers qui ne sont pas publiés sur Modrinth ne sont pas examinés."
+    "message": "Les fichiers qui ne sont pas publiés sur Ballant ne sont pas examinés."
   },
   "app.modal.install-to-play.sandbox-and-install": {
     "message": "Isoler et installer"
@@ -1485,7 +1485,7 @@
     "message": "Contenu de l'instance partagée"
   },
   "app.modal.install-to-play.shared-instance-unknown-files-description": {
-    "message": "Cette instance partagée contient des fichiers qui ne sont pas publiés sur Modrinth. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
+    "message": "Cette instance partagée contient des fichiers qui ne sont pas publiés sur Ballant. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
   },
   "app.modal.install-to-play.skip-button": {
     "message": "Ignorer"
@@ -1497,7 +1497,7 @@
     "message": "Le modpack de ce serveur n'est pas disponible"
   },
   "app.modal.install-to-play.unknown-files-description": {
-    "message": "Ce modpack de serveur contient des fichiers qui ne sont pas publiés sur Modrinth. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
+    "message": "Ce modpack de serveur contient des fichiers qui ne sont pas publiés sur Ballant. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
   },
   "app.modal.install-to-play.unknown-files-warning": {
     "message": "Avertissement de fichiers inconnus"
@@ -1518,7 +1518,7 @@
     "message": "Envoyée depuis une autre installation"
   },
   "app.modal.update-to-play.owner-description": {
-    "message": "Ces changements ont été envoyés depuis une autre installation de l'application Modrinth. Les changements non envoyés du contenu partagé sur cette installation seront remplacées."
+    "message": "Ces changements ont été envoyés depuis une autre installation de l'application Ballant. Les changements non envoyés du contenu partagé sur cette installation seront remplacées."
   },
   "app.modal.update-to-play.owner-header": {
     "message": "Mise à jour disponible"
@@ -1527,7 +1527,7 @@
     "message": "Supprimé"
   },
   "app.modal.update-to-play.server-modpack-unknown-files-description": {
-    "message": "Cette mise à jour du modpack de ce serveur contient des fichiers qui ne sont pas publiés sur Modrinth. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
+    "message": "Cette mise à jour du modpack de ce serveur contient des fichiers qui ne sont pas publiés sur Ballant. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
   },
   "app.modal.update-to-play.shared-instance-added-label": {
     "message": "Ajouté"
@@ -1536,7 +1536,7 @@
     "message": "Supprimé"
   },
   "app.modal.update-to-play.shared-instance-unknown-files-description": {
-    "message": "Cette mise à jour d'instance partagée contient des fichiers qui ne sont pas publiés sur Modrinth. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
+    "message": "Cette mise à jour d'instance partagée contient des fichiers qui ne sont pas publiés sur Ballant. Nous recommandons fortement de n'installer des fichiers que de sources en lesquelles vous avez confiance."
   },
   "app.modal.update-to-play.update-required": {
     "message": "Mise à jour requise"
@@ -1557,10 +1557,10 @@
     "message": "Chargement du profil..."
   },
   "app.nav.modrinth-account": {
-    "message": "Compte Modrinth"
+    "message": "Compte Ballant"
   },
   "app.nav.modrinth-hosting": {
-    "message": "Modrinth Hosting"
+    "message": "Ballant Hosting"
   },
   "app.nav.remove-account": {
     "message": "Retirer le compte"
@@ -1569,10 +1569,10 @@
     "message": "Captures d'écran"
   },
   "app.nav.sign-in-to-modrinth-account": {
-    "message": "Se connecter à Modrinth"
+    "message": "Se connecter à Ballant"
   },
   "app.nav.upgrade-to-modrinth-plus": {
-    "message": "Passer à Modrinth+"
+    "message": "Passer à Ballant+"
   },
   "app.nav.view-profile": {
     "message": "Voir le profil"
@@ -1764,7 +1764,7 @@
     "message": "Exporter en ZIP"
   },
   "app.screenshots.selection.global-export-filename": {
-    "message": "Captures d'écran Modrinth.zip"
+    "message": "Captures d'écran Ballant.zip"
   },
   "app.screenshots.selection.instance-export-filename": {
     "message": "Captures d'écran {instance} .zip"
@@ -2064,7 +2064,7 @@
     "message": "Certaines de vos instances ne peuvent pas utiliser ce paramètre"
   },
   "app.settings.game-options.compatibility.reason.launcher-controlled": {
-    "message": "Ce réglage est géré par les paramètres de lancement de Modrinth."
+    "message": "Ce réglage est géré par les paramètres de lancement de Ballant."
   },
   "app.settings.game-options.custom-value.placeholder": {
     "message": "Saisir une valeur"
@@ -2907,7 +2907,7 @@
     "message": "macOS"
   },
   "app.settings.privacy.ads-consent.intro": {
-    "message": "Les publicités rendent Modrinth possible et financent les rémunérations des créateurs. Nos partenaires peuvent stocker des cookies ou y accéder au sein de l'application afin de personnaliser les publicités et de mesurer les performances. Vous pouvez refuser ou gérer vos préférences ci-dessous."
+    "message": "Les publicités rendent Ballant possible et financent les rémunérations des créateurs. Nos partenaires peuvent stocker des cookies ou y accéder au sein de l'application afin de personnaliser les publicités et de mesurer les performances. Vous pouvez refuser ou gérer vos préférences ci-dessous."
   },
   "app.settings.privacy.discord-rich-presence.description": {
     "message": "Affiche Ballant en tant que votre activité actuelle sur Discord. Cela n'affecte pas Rich Presence ajouté à l'instance par les mods. Nécessite un redémarrage de l'application."
@@ -2916,13 +2916,13 @@
     "message": "Discord Rich Presence"
   },
   "app.settings.privacy.telemetry.description": {
-    "message": "Modrinth collecte des données d'analyse et d'utilisation, telles que les fonctionnalités utilisées, afin de nous aider à améliorer l'application. Ces données ne sont pas associées à votre nom, à votre adresse e-mail ni à votre compte Modrinth. En désactivant cette option, vous refusez ce traitement et vos données ne seront plus collectées."
+    "message": "Ballant collecte des données d'analyse et d'utilisation, telles que les fonctionnalités utilisées, afin de nous aider à améliorer l'application. Ces données ne sont pas associées à votre nom, à votre adresse e-mail ni à votre compte Ballant. En désactivant cette option, vous refusez ce traitement et vos données ne seront plus collectées."
   },
   "app.settings.privacy.telemetry.enable.title": {
     "message": "Activer la télémétrie"
   },
   "app.settings.privacy.telemetry.installation-id.description": {
-    "message": "L'identifiant d'installation est un identifiant généré aléatoirement pour cette copie de l'application Modrinth. Il n'est lié ni à votre nom, ni à votre adresse e-mail, ni à votre compte."
+    "message": "L'identifiant d'installation est un identifiant généré aléatoirement pour cette copie de l'application Ballant. Il n'est lié ni à votre nom, ni à votre adresse e-mail, ni à votre compte."
   },
   "app.settings.privacy.telemetry.installation-id.title": {
     "message": "ID d'installation"
@@ -2946,7 +2946,7 @@
     "message": "L'application peut se charger plus lentement jusqu'à ce que le cache soit reconstruit."
   },
   "app.settings.resource-management.app-cache.description": {
-    "message": "Nettoyer des données cachées et les télécharger de nouveau depuis Modrinth. L'application peut charger plus lentement jusqu'à ce que le cache soit de nouveau reconstitué."
+    "message": "Nettoyer des données cachées et les télécharger de nouveau depuis Ballant. L'application peut charger plus lentement jusqu'à ce que le cache soit de nouveau reconstitué."
   },
   "app.settings.resource-management.app-cache.title": {
     "message": "Cache de l'application"
@@ -2970,10 +2970,10 @@
     "message": "Rétablir par défaut"
   },
   "app.settings.resource-management.app-directory.description": {
-    "message": "Là où l'application Modrinth stocke des instances et d'autres fichiers."
+    "message": "Là où l'application Ballant stocke des instances et d'autres fichiers."
   },
   "app.settings.resource-management.app-directory.modal.admonition-body": {
-    "message": "Vous ne pourrez pas utiliser l'application Modrinth pendant que nous déplaçons vos données. Cela peut prendre un certain temps."
+    "message": "Vous ne pourrez pas utiliser l'application Ballant pendant que nous déplaçons vos données. Cela peut prendre un certain temps."
   },
   "app.settings.resource-management.app-directory.modal.admonition-header": {
     "message": "Tous vos fichiers vont être déplacés"
@@ -3036,13 +3036,13 @@
     "message": "Impossible de copier le chemin"
   },
   "app.settings.resource-management.app-directory.pending": {
-    "message": "Votre répertoire d'application passera à {path} la prochaine fois que l'application Modrinth s'ouvrira."
+    "message": "Votre répertoire d'application passera à {path} la prochaine fois que l'application Ballant s'ouvrira."
   },
   "app.settings.resource-management.app-directory.title": {
     "message": "Répertoire de l'application"
   },
   "app.settings.resource-management.debug-info.description": {
-    "message": "Exporter les journaux d'applications et les données de diagnostic vers un fichier ZIP pour le partager avec le support Modrinth."
+    "message": "Exporter les journaux d'applications et les données de diagnostic vers un fichier ZIP pour le partager avec le support Ballant."
   },
   "app.settings.resource-management.debug-info.export": {
     "message": "Exporter les infos de débogage"
@@ -3291,7 +3291,7 @@
     "message": "Ces paramètres ont été modifiés ailleurs"
   },
   "app.settings.synced-options.game-settings.custom-empty": {
-    "message": "Les paramètres ajoutés par les mods apparaîtront ici une fois que Modrinth les trouvera dans l'une de vos instances."
+    "message": "Les paramètres ajoutés par les mods apparaîtront ici une fois que Ballant les trouvera dans l'une de vos instances."
   },
   "app.settings.synced-options.game-settings.description": {
     "message": "Utiliser les mêmes paramètres de jeu sur toutes vos instances."
@@ -3468,7 +3468,7 @@
     "message": "Copier les détails de la pub"
   },
   "app.settings.troubleshooting.report-ad.description": {
-    "message": "Vous avez vu une pub inappropriée ou offensante ? Copiez ses détails quand elle est affichée et envoyez-les au <support>Support Modrinth</support>. Nous l'examinerons et la retirons."
+    "message": "Vous avez vu une pub inappropriée ou offensante ? Copiez ses détails quand elle est affichée et envoyez-les au <support>Support Ballant</support>. Nous l'examinerons et la retirons."
   },
   "app.settings.troubleshooting.report-ad.no-ad.text": {
     "message": "Attendez que la pub soit chargée, puis réessayez."
@@ -3633,13 +3633,13 @@
     "message": "MINECON Earth 2017"
   },
   "app.skins.section.modrinth": {
-    "message": "Modrinth"
+    "message": "Ballant"
   },
   "app.skins.section.modrinth-pride": {
-    "message": "Modrinth Pride"
+    "message": "Ballant Pride"
   },
   "app.skins.section.modrinth-pride.tooltip": {
-    "message": "Vous avez reçu ces skins pour avoir fait un don à une collecte de fonds Modrinth Pride pendant le mois de la fierté."
+    "message": "Vous avez reçu ces skins pour avoir fait un don à une collecte de fonds Ballant Pride pendant le mois de la fierté."
   },
   "app.skins.section.mounts-of-mayhem": {
     "message": "Montures en pagaille"
@@ -3678,10 +3678,10 @@
     "message": "Déplacement du répertoire de l'application..."
   },
   "app.survey.body": {
-    "message": "Cela vous dérangerait-il de répondre à quelques questions sur votre expérience avec l'application Modrinth ?"
+    "message": "Cela vous dérangerait-il de répondre à quelques questions sur votre expérience avec l'application Ballant ?"
   },
   "app.survey.footer": {
-    "message": "Ces retours seront transmis directement à l'équipe de Modrinth et aideront à orienter les futures mises à jour !"
+    "message": "Ces retours seront transmis directement à l'équipe de Ballant et aideront à orienter les futures mises à jour !"
   },
   "app.survey.no-thanks": {
     "message": "Non merci"
@@ -3690,7 +3690,7 @@
     "message": "Répondre au sondage"
   },
   "app.survey.title": {
-    "message": "Salut, utilisateur de Modrinth !"
+    "message": "Salut, utilisateur de Ballant !"
   },
   "app.sync-instances-update.choose-source.data-packs": {
     "message": "Choisissez de quelle instance copier vos packs de données. Ces packs ne sont utilisés que pour la synchronisation initiale, et vous pourrez les modifier depuis n'importe quelle instance par la suite."
@@ -3828,7 +3828,7 @@
     "message": "Appuyez sur <shortcut>N</shortcut> pour rapidement créer une instance"
   },
   "app.welcome-screen.title": {
-    "message": "Bienvenue sur Modrinth"
+    "message": "Bienvenue sur Ballant"
   },
   "app.world.server-modal.placeholder-address": {
     "message": "exemple.modrinth.gg"
@@ -3888,13 +3888,13 @@
     "message": "Restez en contact avec vos amis"
   },
   "friends.add-friend.helper": {
-    "message": "Recherchez leur nom d'utilisateur Modrinth, qui peut être différent de leur pseudo Minecraft."
+    "message": "Recherchez leur nom d'utilisateur Ballant, qui peut être différent de leur pseudo Minecraft."
   },
   "friends.add-friend.inline.no-results": {
     "message": "Aucun utilisateur trouvé"
   },
   "friends.add-friend.inline.placeholder": {
-    "message": "Nom d'utilisateur Modrinth"
+    "message": "Nom d'utilisateur Ballant"
   },
   "friends.add-friend.inline.remove-user": {
     "message": "Retirer {username}"
@@ -3966,10 +3966,10 @@
     "message": "Aucuns amis ne correspondent à « {query} »"
   },
   "friends.profile-card.friends-since": {
-    "message": "A rejoint Modrinth le {date}"
+    "message": "A rejoint Ballant le {date}"
   },
   "friends.profile-card.joined": {
-    "message": "A rejoint Modrinth le {date}"
+    "message": "A rejoint Ballant le {date}"
   },
   "friends.profile-card.label": {
     "message": "Profil de {username}"
@@ -3978,10 +3978,10 @@
     "message": "Chercher des amis..."
   },
   "friends.sign-in-to-add-friends": {
-    "message": "<link>Créer un compte Modrinth</link> pour ajouter des amis et voir à quoi ils jouent !"
+    "message": "<link>Créer un compte Ballant</link> pour ajouter des amis et voir à quoi ils jouent !"
   },
   "hosting.play.account-changed": {
-    "message": "Votre compte Modrinth a changé. Appuyez à nouveau sur \" Play server\" pour continuer."
+    "message": "Votre compte Ballant a changé. Appuyez à nouveau sur \" Play server\" pour continuer."
   },
   "hosting.play.no-address": {
     "message": "Ce serveur n'a pas encore d'adresse de connexion."
@@ -4062,7 +4062,7 @@
     "message": "Dissociation..."
   },
   "installation-settings.shared-instance.unpublish-description": {
-    "message": "Supprime cette instance partagée de Modrinth et arrête d'envoyer des mises à jour à toute personne l'utilisant. Votre copie locale ne sera pas affectée."
+    "message": "Supprime cette instance partagée de Ballant et arrête d'envoyer des mises à jour à toute personne l'utilisant. Votre copie locale ne sera pas affectée."
   },
   "installation-settings.unlink-shared-instance.modal.admonition-body": {
     "message": "Cela affecte seulement votre instance locale. Votre contenu installé restera sur cet appareil, et l'instance partagée et les autres personnes l'utilisant ne seront pas affectés."
@@ -4074,7 +4074,7 @@
     "message": "Dissocier l'instance partagée"
   },
   "installation-settings.unpublish-shared-instance.modal.admonition-body": {
-    "message": "Cela supprime l'instance partagée des serveurs de Modrinth. Les personnes l'utilisant dans Ballant vont cesser de recevoir des mises à jour, mais votre instance locale et son contenu resteront sur cet appareil."
+    "message": "Cela supprime l'instance partagée des serveurs de Ballant. Les personnes l'utilisant dans Ballant vont cesser de recevoir des mises à jour, mais votre instance locale et son contenu resteront sur cet appareil."
   },
   "instance.action.create-shortcut": {
     "message": "Créer un raccourci"
@@ -4721,11 +4721,38 @@
   "minecraft-account.add-account": {
     "message": "Ajouter un compte"
   },
+  "minecraft-account.choose-account-type": {
+    "message": "Comment voulez-vous vous connecter ?"
+  },
   "minecraft-account.label": {
     "message": "Compte Minecraft"
   },
+  "minecraft-account.microsoft-account": {
+    "message": "Compte Microsoft"
+  },
   "minecraft-account.not-signed-in": {
     "message": "Pas connecté"
+  },
+  "minecraft-account.offline-account": {
+    "message": "Compte hors ligne"
+  },
+  "minecraft-account.offline-continue": {
+    "message": "Jouer hors ligne"
+  },
+  "minecraft-account.offline-invalid": {
+    "message": "Pseudo invalide. Utilisez 3 à 16 lettres, chiffres ou tirets bas."
+  },
+  "minecraft-account.offline-taken": {
+    "message": "Ce pseudo est déjà pris."
+  },
+  "minecraft-account.offline-username-hint": {
+    "message": "3 à 16 caractères : lettres, chiffres et tirets bas."
+  },
+  "minecraft-account.offline-username-label": {
+    "message": "Pseudo"
+  },
+  "minecraft-account.offline-username-placeholder": {
+    "message": "Entrez un pseudo"
   },
   "minecraft-account.remove-account": {
     "message": "Retirer le compte"
@@ -4767,7 +4794,7 @@
     "message": "Créer un compte"
   },
   "modal.modrinth-account-required.description": {
-    "message": "Vous aurez besoin de vous connecter à votre compte Modrinth avant de pouvoir utiliser cette fonctionnalité."
+    "message": "Vous aurez besoin de vous connecter à votre compte Ballant avant de pouvoir utiliser cette fonctionnalité."
   },
   "modal.modrinth-account-required.header": {
     "message": "Compte requis"
@@ -4776,10 +4803,10 @@
     "message": "Ouvrir de nouveau le navigateur"
   },
   "modal.modrinth-account-required.sign-in-button": {
-    "message": "Se connecter à Modrinth"
+    "message": "Se connecter à Ballant"
   },
   "modal.modrinth-account-required.sign-in-heading": {
-    "message": "Se connecter à un compte Modrinth"
+    "message": "Se connecter à un compte Ballant"
   },
   "modal.modrinth-account-required.signing-in-header": {
     "message": "Connexion"
@@ -4797,7 +4824,7 @@
     "message": "Se connecter à Minecraft"
   },
   "onboarding-checklist.login-modrinth": {
-    "message": "Se connecter à Modrinth"
+    "message": "Se connecter à Ballant"
   },
   "onboarding-checklist.title": {
     "message": "Premiers pas"
