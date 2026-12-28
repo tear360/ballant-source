@@ -263,7 +263,7 @@ const menuOptions = computed<ButtonMenuOption[]>(() => [
 		label: formatMessage(messages.addAccount),
 		icon: PlusIcon,
 		disabled: loginDisabled.value,
-		action: () => void login(),
+		action: () => openLogin(),
 	},
 ])
 

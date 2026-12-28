@@ -12,7 +12,7 @@ use crate::state::ProcessManager;
 /// Discord application used for Ballant's Rich Presence.
 const DISCORD_CLIENT_ID: &str = "1586868029384983";
 /// Image asset key and label set in the Ballant Discord application.
-const DISCORD_LARGE_IMAGE: &str = "ballant";
+const DISCORD_LARGE_IMAGE: &str = "icone_orange";
 const DISCORD_LARGE_TEXT: &str = "Ballant";
 
 pub struct DiscordGuard {

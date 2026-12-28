@@ -30,7 +30,11 @@ export function setupOnboardingChecklistProvider(
 		hasLoggedIntoMinecraft: computed(() => checklist.value?.has_logged_into_minecraft ?? false),
 		hasLoggedIntoModrinth: computed(() => checklist.value?.has_logged_into_modrinth ?? false),
 		isReady: computed(() => checklist.value !== undefined),
-		showChecklist: computed(() => checklist.value?.show_checklist ?? false),
+		showChecklist: computed(
+			() =>
+				(checklist.value?.show_checklist ?? false) &&
+				!(checklist.value?.has_created_instance && checklist.value?.has_logged_into_minecraft),
+		),
 	}
 
 	provideOnboardingChecklist(context)
