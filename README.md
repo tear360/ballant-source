@@ -1,6 +1,6 @@
 <picture>
-	<source media="(prefers-color-scheme: light)" srcset=".github/assets/monorepo_cover_light.png">
-	<img alt="Modrinth Monorepo Cover" src=".github/assets/monorepo_cover.png">
+	<source media="(prefers-color-scheme: light)" srcset="modesombre.png">
+	<img alt="Ballant Logo Vertical" src="modesombre.png">
 </picture>
 
 ![Issues](https://img.shields.io/github/issues-raw/Modrinth/code?color=c78aff&label=issues&style=for-the-badge)
