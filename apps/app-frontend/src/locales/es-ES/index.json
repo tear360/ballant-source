@@ -1553,6 +1553,9 @@
   "app.nav.home": {
     "message": "Inicio"
   },
+  "app.nav.hosting": {
+    "message": "Alojar un servidor"
+  },
   "app.nav.loading-profile": {
     "message": "Cargando perfil..."
   },
@@ -3979,6 +3982,84 @@
   },
   "friends.sign-in-to-add-friends": {
     "message": "¡<link>Inicia sesión en una cuenta Ballant</link> para añadir amigos y ver a qué están jugando!"
+  },
+  "hosting.local.address": {
+    "message": "Dirección para tus amigos"
+  },
+  "hosting.local.cancel": {
+    "message": "Cancelar"
+  },
+  "hosting.local.connecting": {
+    "message": "Preparando el túnel..."
+  },
+  "hosting.local.copied": {
+    "message": "Dirección copiada"
+  },
+  "hosting.local.copy": {
+    "message": "Copiar dirección"
+  },
+  "hosting.local.create": {
+    "message": "Crear un servidor"
+  },
+  "hosting.local.creating": {
+    "message": "Creando..."
+  },
+  "hosting.local.empty": {
+    "message": "No hay servidores. Crea tu primer servidor para empezar."
+  },
+  "hosting.local.hide-logs": {
+    "message": "Ocultar registro"
+  },
+  "hosting.local.local-address": {
+    "message": "Dirección local"
+  },
+  "hosting.local.logs": {
+    "message": "Registro"
+  },
+  "hosting.local.name": {
+    "message": "Nombre del servidor"
+  },
+  "hosting.local.name-placeholder": {
+    "message": "Mi servidor"
+  },
+  "hosting.local.no-logs": {
+    "message": "Aún no hay registro."
+  },
+  "hosting.local.offline": {
+    "message": "Detenido"
+  },
+  "hosting.local.online": {
+    "message": "En línea"
+  },
+  "hosting.local.remove": {
+    "message": "Eliminar"
+  },
+  "hosting.local.software": {
+    "message": "Software"
+  },
+  "hosting.local.start": {
+    "message": "Iniciar"
+  },
+  "hosting.local.starting": {
+    "message": "Iniciando..."
+  },
+  "hosting.local.stop": {
+    "message": "Detener"
+  },
+  "hosting.local.submit": {
+    "message": "Crear"
+  },
+  "hosting.local.subtitle": {
+    "message": "Aloja un servidor de Minecraft en tu PC. Tus amigos se unen con la dirección mostrada."
+  },
+  "hosting.local.title": {
+    "message": "Alojar un servidor"
+  },
+  "hosting.local.version": {
+    "message": "Versión de Minecraft"
+  },
+  "hosting.local.versions-loading": {
+    "message": "Cargando versiones..."
   },
   "hosting.play.account-changed": {
     "message": "Tu cuenta de Ballant ha cambiado. Pulsa el Jugar al servidor otra vez para continuar."

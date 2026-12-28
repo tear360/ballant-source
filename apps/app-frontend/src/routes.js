@@ -22,6 +22,11 @@ export default new createRouter({
 			},
 		},
 		{
+			path: '/hosting',
+			name: 'Hosting',
+			component: () => import('@/pages/Hosting.vue'),
+		},
+		{
 			path: '/skins',
 			name: 'Skin selector',
 			component: () => import('@/pages/Skins.vue'),

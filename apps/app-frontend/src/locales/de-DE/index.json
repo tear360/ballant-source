@@ -1553,6 +1553,9 @@
   "app.nav.home": {
     "message": "Startseite"
   },
+  "app.nav.hosting": {
+    "message": "Server hosten"
+  },
   "app.nav.loading-profile": {
     "message": "Profil wird geladen..."
   },
@@ -3979,6 +3982,84 @@
   },
   "friends.sign-in-to-add-friends": {
     "message": "<link>Melde dich bei einem Ballant-Konto an</link>, um Freunde hinzuzufügen und zu sehen, was sie gerade spielen!"
+  },
+  "hosting.local.address": {
+    "message": "Adresse für deine Freunde"
+  },
+  "hosting.local.cancel": {
+    "message": "Abbrechen"
+  },
+  "hosting.local.connecting": {
+    "message": "Tunnel wird vorbereitet..."
+  },
+  "hosting.local.copied": {
+    "message": "Adresse kopiert"
+  },
+  "hosting.local.copy": {
+    "message": "Adresse kopieren"
+  },
+  "hosting.local.create": {
+    "message": "Server erstellen"
+  },
+  "hosting.local.creating": {
+    "message": "Wird erstellt..."
+  },
+  "hosting.local.empty": {
+    "message": "Keine Server. Erstelle deinen ersten Server."
+  },
+  "hosting.local.hide-logs": {
+    "message": "Protokoll ausblenden"
+  },
+  "hosting.local.local-address": {
+    "message": "Lokale Adresse"
+  },
+  "hosting.local.logs": {
+    "message": "Protokoll"
+  },
+  "hosting.local.name": {
+    "message": "Servername"
+  },
+  "hosting.local.name-placeholder": {
+    "message": "Mein Server"
+  },
+  "hosting.local.no-logs": {
+    "message": "Noch kein Protokoll."
+  },
+  "hosting.local.offline": {
+    "message": "Gestoppt"
+  },
+  "hosting.local.online": {
+    "message": "Online"
+  },
+  "hosting.local.remove": {
+    "message": "Löschen"
+  },
+  "hosting.local.software": {
+    "message": "Software"
+  },
+  "hosting.local.start": {
+    "message": "Starten"
+  },
+  "hosting.local.starting": {
+    "message": "Startet..."
+  },
+  "hosting.local.stop": {
+    "message": "Stoppen"
+  },
+  "hosting.local.submit": {
+    "message": "Erstellen"
+  },
+  "hosting.local.subtitle": {
+    "message": "Hoste einen Minecraft-Server auf deinem PC. Deine Freunde treten mit der angezeigten Adresse bei."
+  },
+  "hosting.local.title": {
+    "message": "Server hosten"
+  },
+  "hosting.local.version": {
+    "message": "Minecraft-Version"
+  },
+  "hosting.local.versions-loading": {
+    "message": "Versionen werden geladen..."
   },
   "hosting.play.account-changed": {
     "message": "Dein Ballant-Konto hat sich geändert. Klicke erneut auf „Server spielen“, um fortzufahren."

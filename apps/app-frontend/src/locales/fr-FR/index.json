@@ -1553,6 +1553,9 @@
   "app.nav.home": {
     "message": "Accueil"
   },
+  "app.nav.hosting": {
+    "message": "Héberger un serveur"
+  },
   "app.nav.loading-profile": {
     "message": "Chargement du profil..."
   },
@@ -3979,6 +3982,84 @@
   },
   "friends.sign-in-to-add-friends": {
     "message": "<link>Créer un compte Ballant</link> pour ajouter des amis et voir à quoi ils jouent !"
+  },
+  "hosting.local.address": {
+    "message": "Adresse pour tes amis"
+  },
+  "hosting.local.cancel": {
+    "message": "Annuler"
+  },
+  "hosting.local.connecting": {
+    "message": "Préparation du tunnel..."
+  },
+  "hosting.local.copied": {
+    "message": "Adresse copiée"
+  },
+  "hosting.local.copy": {
+    "message": "Copier l’adresse"
+  },
+  "hosting.local.create": {
+    "message": "Créer un serveur"
+  },
+  "hosting.local.creating": {
+    "message": "Création en cours..."
+  },
+  "hosting.local.empty": {
+    "message": "Aucun serveur. Crée ton premier serveur pour commencer."
+  },
+  "hosting.local.hide-logs": {
+    "message": "Cacher le journal"
+  },
+  "hosting.local.local-address": {
+    "message": "Adresse locale"
+  },
+  "hosting.local.logs": {
+    "message": "Journal"
+  },
+  "hosting.local.name": {
+    "message": "Nom du serveur"
+  },
+  "hosting.local.name-placeholder": {
+    "message": "Mon serveur"
+  },
+  "hosting.local.no-logs": {
+    "message": "Aucun journal pour le moment."
+  },
+  "hosting.local.offline": {
+    "message": "Arrêté"
+  },
+  "hosting.local.online": {
+    "message": "En ligne"
+  },
+  "hosting.local.remove": {
+    "message": "Supprimer"
+  },
+  "hosting.local.software": {
+    "message": "Logiciel"
+  },
+  "hosting.local.start": {
+    "message": "Démarrer"
+  },
+  "hosting.local.starting": {
+    "message": "Démarrage..."
+  },
+  "hosting.local.stop": {
+    "message": "Arrêter"
+  },
+  "hosting.local.submit": {
+    "message": "Créer"
+  },
+  "hosting.local.subtitle": {
+    "message": "Héberge un serveur Minecraft sur ton PC. Tes amis rejoignent avec l’adresse affichée."
+  },
+  "hosting.local.title": {
+    "message": "Héberger un serveur"
+  },
+  "hosting.local.version": {
+    "message": "Version Minecraft"
+  },
+  "hosting.local.versions-loading": {
+    "message": "Chargement des versions..."
   },
   "hosting.play.account-changed": {
     "message": "Votre compte Ballant a changé. Appuyez à nouveau sur \" Play server\" pour continuer."

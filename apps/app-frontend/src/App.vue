@@ -561,6 +561,10 @@ const messages = defineMessages({
 		id: 'app.nav.modrinth-hosting',
 		defaultMessage: 'Modrinth Hosting',
 	},
+	hosting: {
+		id: 'app.nav.hosting',
+		defaultMessage: 'Héberger un serveur',
+	},
 	screenshots: {
 		id: 'app.nav.screenshots',
 		defaultMessage: 'Screenshots',
@@ -1904,6 +1908,13 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 				"
 			>
 				<CompassIcon />
+			</NavButton>
+			<NavButton
+				v-tooltip.right="formatMessage(messages.hosting)"
+				to="/hosting"
+				:is-primary="(route) => route.path.startsWith('/hosting')"
+			>
+				<ServerStackIcon />
 			</NavButton>
 			<NavButton
 				v-if="appSettings.showSkinSelectorInSidebar"

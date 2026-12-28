@@ -14,6 +14,7 @@ fn main() {
                     .commands(&[
                         "check_reachable",
                         "login",
+                        "login_offline",
                         "remove_user",
                         "get_default_user",
                         "set_default_user",
@@ -467,6 +468,23 @@ fn main() {
                         "file_local_info",
                         "file_upload_local",
                         "file_cancel_local_upload",
+                    ])
+                    .default_permission(
+                        DefaultPermissionRule::AllowAllCommands,
+                    ),
+            )
+            .plugin(
+                "hosting",
+                InlinedPlugin::new()
+                    .commands(&[
+                        "hosting_list",
+                        "hosting_versions",
+                        "hosting_create",
+                        "hosting_delete",
+                        "hosting_start",
+                        "hosting_stop",
+                        "hosting_status",
+                        "hosting_logs",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
