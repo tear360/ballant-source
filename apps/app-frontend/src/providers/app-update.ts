@@ -5,9 +5,14 @@ export const APP_UPDATE_POPUP_DELAY_MS = 24 * 60 * 60 * 1000
 const UPDATE_PROMPT_STORAGE_KEY = 'modrinth-app-update-prompt-state'
 
 export interface AppUpdate {
-	rid: number
+	rid?: number
 	version: string
 	currentVersion?: string
+	assetName?: string
+	assetUrl?: string
+	digest?: string | null
+	notes?: string | null
+	htmlUrl?: string | null
 }
 
 interface UpdatePromptState {

@@ -105,7 +105,7 @@
     "message": "Primäre Instanz"
   },
   "app.action-bar.reload-to-update": {
-    "message": "Zum Aktualisieren neu laden"
+    "message": "Installieren und neu starten"
   },
   "app.action-bar.show-downloads": {
     "message": "Aktive Downloads anzeigen"
@@ -3780,7 +3780,7 @@
     "message": "Synchronisierte Ressourcenpakete"
   },
   "app.update-popup.body.download-complete": {
-    "message": "Ballant v{version} ist bereit. Lade jetzt neu, um zu aktualisieren, oder das Update wird beim Schließen der App automatisch installiert."
+    "message": "Ballant v{version} ist bereit zur Installation. Installiere das Update jetzt; Ballant wird neu gestartet."
   },
   "app.update-popup.body.linux": {
     "message": "Ballant v{version} ist verfügbar. Verwende deinen Paketmanager, um die neuesten Funktionen und Fehlerbehebungen zu installieren!"
@@ -3798,7 +3798,7 @@
     "message": "Download abgeschlossen"
   },
   "app.update-popup.reload": {
-    "message": "Zum Aktualisieren neu laden"
+    "message": "Installieren und neu starten"
   },
   "app.update-popup.title": {
     "message": "Aktualisierung verfügbar"

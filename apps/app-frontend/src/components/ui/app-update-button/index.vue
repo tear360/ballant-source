@@ -47,7 +47,7 @@ const messages = defineMessages({
 	},
 	reloadToUpdate: {
 		id: 'app.action-bar.reload-to-update',
-		defaultMessage: 'Reload to update',
+		defaultMessage: 'Install and restart',
 	},
 })
 
@@ -57,7 +57,6 @@ const {
 	downloadProgress,
 	finishedDownloading,
 	isVisible: isUpdateVisible,
-	metered,
 	restarting,
 } = appUpdateState
 
@@ -66,9 +65,7 @@ const isUpdateDownloading = computed(
 		downloading.value ||
 		(downloadProgress.value > 0 && downloadProgress.value < 1 && !finishedDownloading.value),
 )
-const showUpdatePill = computed(
-	() => isUpdateVisible.value && (finishedDownloading.value || metered.value),
-)
+const showUpdatePill = computed(() => isUpdateVisible.value)
 const animateReadyPill = ref(false)
 const updateLabel = computed(() => {
 	if (isUpdateDownloading.value) {

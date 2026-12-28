@@ -13,6 +13,7 @@ use tauri_plugin_fs::FsExt;
 use theseus::prelude::*;
 
 mod api;
+mod github_update;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -121,7 +122,7 @@ fn is_dev() -> bool {
 
 #[tauri::command]
 fn are_updates_enabled() -> bool {
-    cfg!(feature = "updater")
+    !cfg!(debug_assertions)
         && env::var("MODRINTH_EXTERNAL_UPDATE_PROVIDER").is_err()
 }
 
@@ -130,6 +131,10 @@ pub use updater_impl::*;
 
 #[cfg(not(feature = "updater"))]
 pub use updater_impl_noop::*;
+
+use github_update::{
+    github_check_update, github_download_update, github_install_update,
+};
 
 // Toggles decorations
 #[tauri::command]
@@ -398,6 +403,9 @@ fn main() {
             enqueue_update_for_installation,
             remove_enqueued_update,
             set_restart_after_pending_update,
+            github_check_update,
+            github_download_update,
+            github_install_update,
             toggle_decorations,
             show_window,
             restart_app,

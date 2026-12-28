@@ -105,7 +105,7 @@
     "message": "Instancia principal"
   },
   "app.action-bar.reload-to-update": {
-    "message": "Recargar para actualizar"
+    "message": "Instalar y reiniciar"
   },
   "app.action-bar.show-downloads": {
     "message": "Mostrar descargas activas"
@@ -3780,7 +3780,7 @@
     "message": "Paquetes de recursos sincronizados"
   },
   "app.update-popup.body.download-complete": {
-    "message": "Ballant v{version} se ha descargado. Actualiza la página ahora o espera a que se actualice automáticamente al cerrar Ballant."
+    "message": "Ballant v{version} está listo para instalarse. Instala la actualización ahora; Ballant se reiniciará."
   },
   "app.update-popup.body.linux": {
     "message": "Ya está disponible Ballant v{version}. ¡Utiliza tu gestor de paquetes para actualizarla y disfrutar de las últimas funciones y correcciones!"
@@ -3798,7 +3798,7 @@
     "message": "Descarga completada"
   },
   "app.update-popup.reload": {
-    "message": "Recarga para actualizar"
+    "message": "Instalar y reiniciar"
   },
   "app.update-popup.title": {
     "message": "Actualización disponible"

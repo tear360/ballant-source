@@ -37,21 +37,21 @@ import {
 	formatFileSize,
 	hostingAddContent,
 	hostingCommand,
+	type HostingContent,
 	hostingContent,
 	hostingDelete,
 	hostingDeletePath,
+	type HostingFileEntry,
 	hostingFiles,
 	hostingLogs,
+	type HostingPlayers,
 	hostingPlayers,
 	hostingReadFile,
+	type HostingServer,
 	hostingStart,
 	hostingStatus,
 	hostingStop,
 	hostingWriteFile,
-	type HostingContent,
-	type HostingFileEntry,
-	type HostingPlayers,
-	type HostingServer,
 } from '@/helpers/hosting'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
 
@@ -684,7 +684,7 @@ onUnmounted(() => {
 						<button
 							type="button"
 							class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
-							@click="(relPath = ''), (editingFile = null), loadFiles()"
+							@click="((relPath = ''), (editingFile = null), loadFiles())"
 						>
 							{{ formatMessage(messages.filesRoot) }}
 						</button>

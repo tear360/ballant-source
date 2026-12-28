@@ -13,6 +13,7 @@ import {
 import {
 	Admonition,
 	Button,
+	type ButtonMenuOption,
 	commonMessages,
 	ConfirmModal,
 	defineMessages,
@@ -21,7 +22,6 @@ import {
 	NewModal,
 	TeleportOverflowMenu,
 	useVIntl,
-	type ButtonMenuOption,
 } from '@modrinth/ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -29,13 +29,13 @@ import { useRouter } from 'vue-router'
 import {
 	cleanError,
 	hostingCreate,
+	type HostingCreateProgress,
 	hostingDelete,
 	hostingList,
+	type HostingServer,
 	hostingStart,
 	hostingStop,
 	hostingVersions,
-	type HostingCreateProgress,
-	type HostingServer,
 } from '@/helpers/hosting'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
 
@@ -157,6 +157,20 @@ const softwareOptions = [
 ]
 
 const errorText = computed(() => cleanError(error.value))
+const stagePercent: Record<HostingCreateProgress['stage'], number> = {
+	preparing: 5,
+	download: 20,
+	java: 35,
+	install: 60,
+	build: 60,
+	finalize: 90,
+}
+const creationPercent = computed(() => {
+	const progress = creationProgress.value
+	if (!progress) return 0
+	const percent = progress.percent ?? stagePercent[progress.stage]
+	return Math.max(0, Math.min(100, Math.round(percent)))
+})
 const creationStatus = computed(() => {
 	const stage = creationProgress.value?.stage
 	if (stage === 'download') return formatMessage(messages.progressDownload)
@@ -459,7 +473,12 @@ onUnmounted(() => {
 			</div>
 		</div>
 
-		<NewModal ref="modal" :header="formatMessage(messages.create)" max-width="520px">
+		<NewModal
+			ref="modal"
+			:header="formatMessage(messages.create)"
+			max-width="520px"
+			:disable-close="creating"
+		>
 			<div class="flex flex-col gap-4">
 				<label class="flex flex-col gap-1.5">
 					<span class="font-semibold text-contrast">{{ formatMessage(messages.name) }}</span>
@@ -513,15 +532,26 @@ onUnmounted(() => {
 					{{ createError }}
 				</Admonition>
 				<div v-if="creating" class="flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
-					<p class="m-0 text-sm text-secondary" role="status" aria-live="polite">
-						{{ creationStatus }}
-					</p>
+					<div class="flex items-center justify-between gap-3">
+						<p class="m-0 text-sm text-secondary" role="status" aria-live="polite">
+							{{ creationStatus }}
+						</p>
+						<span class="shrink-0 text-xs font-semibold tabular-nums text-secondary">
+							{{ creationPercent }} %
+						</span>
+					</div>
 					<div
 						class="h-2 overflow-hidden rounded-full bg-surface-4"
 						role="progressbar"
+						aria-valuemin="0"
+						aria-valuemax="100"
+						:aria-valuenow="creationPercent"
 						:aria-label="creationStatus"
 					>
-						<div class="h-full w-1/3 animate-pulse rounded-full bg-brand" />
+						<div
+							class="h-full animate-pulse rounded-full bg-brand transition-all duration-500 ease-out"
+							:style="{ width: `${creationPercent}%` }"
+						/>
 					</div>
 				</div>
 				<div class="flex justify-end gap-2">
@@ -543,9 +573,7 @@ onUnmounted(() => {
 		<ConfirmModal
 			ref="deleteModal"
 			:title="formatMessage(messages.deleteTitle)"
-			:description="
-				formatMessage(messages.deleteDescription, { name: serverToDelete?.name ?? '' })
-			"
+			:description="formatMessage(messages.deleteDescription, { name: serverToDelete?.name ?? '' })"
 			:proceed-label="formatMessage(commonMessages.deleteLabel)"
 			@proceed="confirmDeleteServer"
 		/>

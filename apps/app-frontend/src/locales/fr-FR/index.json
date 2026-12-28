@@ -105,7 +105,7 @@
     "message": "Instance principale"
   },
   "app.action-bar.reload-to-update": {
-    "message": "Recharger pour mettre à jour"
+    "message": "Installer et redémarrer"
   },
   "app.action-bar.show-downloads": {
     "message": "Afficher les téléchargements actifs"
@@ -3780,7 +3780,7 @@
     "message": "Packs de ressources synchronisés"
   },
   "app.update-popup.body.download-complete": {
-    "message": "Ballant v{version} a finie d'être téléchargée. Rechargez pour mettre à jour maintenant, ou automatiquement quand vous fermez Ballant."
+    "message": "Ballant v{version} est prêt à être installé. Installez la mise à jour maintenant : Ballant va redémarrer."
   },
   "app.update-popup.body.linux": {
     "message": "Ballant v{version} est disponible. Utilisez votre gestionnaire de paquets pour profiter des dernières fonctionnalités et corrections !"
@@ -3798,7 +3798,7 @@
     "message": "Téléchargement terminé"
   },
   "app.update-popup.reload": {
-    "message": "Recharger pour mettre à jour"
+    "message": "Installer et redémarrer"
   },
   "app.update-popup.title": {
     "message": "Mise à jour disponible"

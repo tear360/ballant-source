@@ -106,12 +106,26 @@ pub struct ContentView {
 pub struct HostingCreateProgress {
     pub stage: String,
     pub java_version: Option<u32>,
+    pub percent: u8,
+}
+
+fn create_stage_percent(stage: &str) -> u8 {
+    match stage {
+        "preparing" => 5,
+        "download" => 20,
+        "java" => 35,
+        "install" => 60,
+        "build" => 60,
+        "finalize" => 90,
+        _ => 0,
+    }
 }
 
 fn report_create_progress(progress: &Channel<HostingCreateProgress>, stage: &str) {
     let _ = progress.send(HostingCreateProgress {
         stage: stage.to_string(),
         java_version: None,
+        percent: create_stage_percent(stage),
     });
 }
 
@@ -119,6 +133,7 @@ fn report_java_progress(progress: &Channel<HostingCreateProgress>, java_version:
     let _ = progress.send(HostingCreateProgress {
         stage: "java".to_string(),
         java_version: Some(java_version),
+        percent: create_stage_percent("java"),
     });
 }
 
@@ -287,7 +302,9 @@ async fn resolve_java(major: u32) -> anyhow::Result<PathBuf> {
     {
         return Ok(PathBuf::from(jre.path));
     }
-    let path = theseus::jre::auto_install_java(major).await?;
+    let path = theseus::jre::auto_install_java_with_loading(major, false)
+        .await
+        .with_context(|| format!("Installation de Java {major} échouée"))?;
     Ok(path)
 }
 
@@ -303,7 +320,10 @@ async fn resolve_java_for_creation(
     // Keep Java installation inside the Hosting modal's progress flow instead
     // of opening the launcher's separate global loading indicator.
     report_java_progress(progress, major);
-    Ok(theseus::jre::auto_install_java_with_loading(major, false).await?)
+    let path = theseus::jre::auto_install_java_with_loading(major, false)
+        .await
+        .with_context(|| format!("Installation de Java {major} échouée"))?;
+    Ok(path)
 }
 
 async fn resolve_jar_url(software: &str, mc_version: &str) -> anyhow::Result<String> {
@@ -565,7 +585,9 @@ async fn run_forge_installer(
     let url = format!(
         "https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar"
     );
-    download_to(&url, &installer).await?;
+    download_to(&url, &installer)
+        .await
+        .context("téléchargement de l'installeur Forge échoué")?;
     let java_major = java_major_for(mc_version);
     let java = resolve_java_for_creation(java_major, progress).await?;
     report_create_progress(progress, "install");
@@ -585,8 +607,15 @@ async fn run_forge_installer(
         .await
         .context("impossible de lancer l'installeur Forge")?;
     if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        return Err(anyhow!("Installation Forge échouée : {}", detail.trim()));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = stderr
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .or_else(|| stdout.lines().rev().find(|line| !line.trim().is_empty()))
+            .unwrap_or("cause inconnue");
+        return Err(anyhow!("Installation Forge échouée : {detail}"));
     }
     let forge_lib = dir.join("libraries/net/minecraftforge/forge");
     if !forge_lib.exists() {
@@ -613,7 +642,9 @@ async fn install_spigot_server(
     let build_tools = root.join("BuildTools.jar");
     report_create_progress(progress, "download");
     if !build_tools.exists() {
-        download_to(SPIGOT_BUILDTOOLS, &build_tools).await?;
+        download_to(SPIGOT_BUILDTOOLS, &build_tools)
+            .await
+            .context("téléchargement de Spigot BuildTools échoué")?;
     }
     let java = resolve_java_for_creation(21, progress).await?;
     report_create_progress(progress, "build");
@@ -758,119 +789,127 @@ pub async fn hosting_list() -> Result<Vec<HostingServerView>> {
 
 #[tauri::command]
 pub async fn hosting_versions(software: String) -> Result<Vec<String>> {
-    let versions: Vec<String> = match software.as_str() {
-        "vanilla" => {
-            let manifest =
-                get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").await?;
-            manifest["versions"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter(|v| v["type"].as_str() == Some("release"))
-                        .filter_map(|v| v["id"].as_str().map(|s| s.to_string()))
-                        .take(50)
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-        "paper" => {
-            let project = get_json("https://fill.papermc.io/v3/projects/paper").await?;
-            let mut out = Vec::new();
-            if let Some(groups) = project["versions"].as_object() {
-                for list in groups.values() {
-                    if let Some(items) = list.as_array() {
-                        for item in items {
-                            if let Some(version) = item.as_str()
-                                && !version.contains("-pre")
-                                && !version.contains("-rc")
-                            {
-                                out.push(version.to_string());
+    let result: anyhow::Result<Vec<String>> = async {
+        let versions: Vec<String> = match software.as_str() {
+            "vanilla" => {
+                let manifest =
+                    get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").await?;
+                manifest["versions"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter(|v| v["type"].as_str() == Some("release"))
+                            .filter_map(|v| v["id"].as_str().map(|s| s.to_string()))
+                            .take(50)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            "paper" => {
+                let project = get_json("https://fill.papermc.io/v3/projects/paper").await?;
+                let mut out = Vec::new();
+                if let Some(groups) = project["versions"].as_object() {
+                    for list in groups.values() {
+                        if let Some(items) = list.as_array() {
+                            for item in items {
+                                if let Some(version) = item.as_str()
+                                    && !version.contains("-pre")
+                                    && !version.contains("-rc")
+                                {
+                                    out.push(version.to_string());
+                                }
                             }
                         }
                     }
                 }
+                out.truncate(60);
+                out
             }
-            out.truncate(60);
-            out
-        }
-        "purpur" => {
-            let project = get_json("https://api.purpurmc.org/v2/purpur").await?;
-            let mut out: Vec<String> = project["versions"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            out.reverse();
-            out.truncate(60);
-            out
-        }
-        "forge" => {
-            let manifest =
-                get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-                    .await?;
-            let promotions = get_json(FORGE_PROMOTIONS).await?;
-            let promoted: Vec<String> = promotions["promos"]
-                .as_object()
-                .map(|items| {
-                    items
-                        .keys()
-                        .filter_map(|key| {
-                            key.strip_suffix("-recommended")
-                                .or_else(|| key.strip_suffix("-latest"))
-                        })
-                        .map(str::to_string)
-                        .collect()
-                })
-                .unwrap_or_default();
-            manifest["versions"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter(|item| item["type"].as_str() == Some("release"))
-                        .filter_map(|item| item["id"].as_str())
-                        .filter(|version| {
-                            promoted.iter().any(|supported| supported.as_str() == *version)
-                        })
-                        .take(50)
-                        .map(str::to_string)
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-        "spigot" => {
-            let manifest =
-                get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-                    .await?;
-            manifest["versions"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter(|item| item["type"].as_str() == Some("release"))
-                        .filter_map(|item| item["id"].as_str().map(str::to_string))
-                        .take(25)
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-        "fabric" => {
-            let list = get_json("https://meta.fabricmc.net/v2/versions/game").await?;
-            list.as_array()
-                .map(|items| {
-                    items
-                        .iter()
-                        .filter(|v| v["stable"].as_bool() == Some(true))
-                        .filter_map(|v| v["version"].as_str().map(|s| s.to_string()))
-                        .take(50)
-                        .collect()
-                })
-                .unwrap_or_default()
-        }
-        other => return Err(anyhow!("Logiciel inconnu : {other}").into()),
-    };
-    Ok(versions)
+            "purpur" => {
+                let project = get_json("https://api.purpurmc.org/v2/purpur").await?;
+                let mut out: Vec<String> = project["versions"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                out.reverse();
+                out.truncate(60);
+                out
+            }
+            "forge" => {
+                let manifest =
+                    get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                        .await?;
+                let promotions = get_json(FORGE_PROMOTIONS).await?;
+                let promoted: Vec<String> = promotions["promos"]
+                    .as_object()
+                    .map(|items| {
+                        items
+                            .keys()
+                            .filter_map(|key| {
+                                key.strip_suffix("-recommended")
+                                    .or_else(|| key.strip_suffix("-latest"))
+                            })
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                manifest["versions"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter(|item| item["type"].as_str() == Some("release"))
+                            .filter_map(|item| item["id"].as_str())
+                            .filter(|version| {
+                                promoted.iter().any(|supported| supported.as_str() == *version)
+                            })
+                            .take(50)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            "spigot" => {
+                let manifest =
+                    get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                        .await?;
+                manifest["versions"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter(|item| item["type"].as_str() == Some("release"))
+                            .filter_map(|item| item["id"].as_str().map(str::to_string))
+                            .take(25)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            "fabric" => {
+                let list = get_json("https://meta.fabricmc.net/v2/versions/game").await?;
+                list.as_array()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter(|v| v["stable"].as_bool() == Some(true))
+                            .filter_map(|v| v["version"].as_str().map(|s| s.to_string()))
+                            .take(50)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            other => return Err(anyhow!("Logiciel inconnu : {other}")),
+        };
+        Ok(versions)
+    }
+    .await;
+    result
+        .with_context(|| {
+            format!("Impossible de récupérer les versions disponibles pour {software}")
+        })
+        .map_err(Into::into)
 }
 
 #[tauri::command]
@@ -1053,6 +1092,54 @@ pub async fn hosting_status(id: String) -> Result<HostingServerView> {
     Ok(view_for(server).await)
 }
 
+fn clear_readonly_recursive(path: &Path) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    if meta.permissions().readonly() {
+        let mut permissions = meta.permissions();
+        permissions.set_readonly(false);
+        let _ = std::fs::set_permissions(path, permissions);
+    }
+    if meta.is_dir()
+        && let Ok(entries) = std::fs::read_dir(path)
+    {
+        for entry in entries.flatten() {
+            clear_readonly_recursive(&entry.path());
+        }
+    }
+}
+
+fn force_remove_dir_all(path: &Path) -> std::io::Result<()> {
+    if !path.exists() {
+        return Ok(());
+    }
+    clear_readonly_recursive(path);
+    std::fs::remove_dir_all(path)
+}
+
+async fn remove_server_dir(dir: &Path) -> anyhow::Result<()> {
+    if !dir.exists() {
+        return Ok(());
+    }
+    let mut last_error: Option<String> = None;
+    for attempt in 0..6u64 {
+        let target = dir.to_path_buf();
+        match tokio::task::spawn_blocking(move || force_remove_dir_all(&target)).await {
+            Ok(Ok(())) => return Ok(()),
+            Ok(Err(error)) => last_error = Some(error.to_string()),
+            Err(error) => {
+                return Err(anyhow!("Impossible de supprimer les fichiers du serveur : {error}"));
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250 * (attempt + 1))).await;
+    }
+    Err(anyhow!(
+        "Impossible de supprimer les fichiers du serveur : {}",
+        last_error.unwrap_or_else(|| "cause inconnue".to_string())
+    ))
+}
+
 #[tauri::command]
 pub async fn hosting_delete(id: String) -> Result<()> {
     let (dir, _) = find_server(&id).await?;
@@ -1060,15 +1147,13 @@ pub async fn hosting_delete(id: String) -> Result<()> {
     if let Some(entry) = entry {
         stop_entry(entry).await;
     }
+    remove_server_dir(&dir).await?;
     let root = root_dir().await?;
-    if dir.exists() {
-        tokio::fs::remove_dir_all(&dir)
-            .await
-            .context("Impossible de supprimer les fichiers du serveur")?;
-    }
     let mut servers = load_servers(&root).await;
     servers.retain(|s| s.id != id);
-    save_servers(&root, &servers).await?;
+    save_servers(&root, &servers)
+        .await
+        .context("Impossible de mettre à jour la liste des serveurs")?;
     LOGS.lock().await.remove(&id);
     Ok(())
 }

@@ -3,6 +3,7 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 export type HostingCreateProgress = {
 	stage: 'preparing' | 'download' | 'java' | 'install' | 'build' | 'finalize'
 	javaVersion?: number | null
+	percent?: number
 }
 
 export type HostingServer = {
@@ -40,34 +41,53 @@ export type HostingContent = {
 	files: HostingFileEntry[]
 }
 
-export function cleanError(error: unknown): string {
-	if (error instanceof Error) return error.message.replace(/^Error:\s*/i, '')
-	if (typeof error === 'string') {
-		const trimmed = error.trim()
-		if (!trimmed) return 'Une erreur inconnue est survenue.'
+function normalizeErrorMessage(raw: string): string {
+	const trimmed = raw.trim()
+	if (!trimmed || trimmed === '[object Object]') return ''
+	const withoutPrefix = trimmed.replace(/^Error:\s*/i, '')
+	if (withoutPrefix.startsWith('{') || withoutPrefix.startsWith('[')) {
 		try {
-			const parsed: unknown = JSON.parse(trimmed)
-			if (parsed && typeof parsed === 'object') return cleanError(parsed)
+			const parsed: unknown = JSON.parse(withoutPrefix)
+			const nested = extractErrorMessage(parsed)
+			if (nested) return nested
 		} catch {
-			// Tauri often rejects with a plain string instead of an Error instance.
+			// Not JSON; show the original text.
 		}
-		return trimmed.replace(/^Error:\s*/i, '')
 	}
-	if (error && typeof error === 'object') {
+	return withoutPrefix
+}
+
+function extractErrorMessage(error: unknown): string {
+	if (error === null || error === undefined) return ''
+	if (typeof error === 'string') return normalizeErrorMessage(error)
+	if (error instanceof Error) {
+		const message = normalizeErrorMessage(error.message)
+		if (message) return message
+		return extractErrorMessage((error as { cause?: unknown }).cause)
+	}
+	if (typeof error === 'number' || typeof error === 'boolean') return String(error)
+	if (typeof error === 'object') {
 		const details = error as Record<string, unknown>
-		for (const key of ['message', 'error', 'reason', 'cause']) {
-			if (details[key] !== undefined && details[key] !== error) {
-				const message = cleanError(details[key])
+		for (const key of ['message', 'error', 'reason', 'cause', 'details']) {
+			const value = details[key]
+			if (value !== undefined && value !== null && value !== error) {
+				const message = extractErrorMessage(value)
 				if (message) return message
 			}
 		}
 		try {
-			return JSON.stringify(error)
+			const json = JSON.stringify(error)
+			if (json && json !== '{}' && json !== '[]') return json
 		} catch {
-			return 'Une erreur inconnue est survenue.'
+			// Fall through to the generic message below.
 		}
 	}
-	return 'Une erreur inconnue est survenue.'
+	return ''
+}
+
+export function cleanError(error: unknown): string {
+	if (error === '' || error === null || error === undefined) return ''
+	return extractErrorMessage(error) || 'Une erreur inconnue est survenue.'
 }
 
 export async function hostingList(): Promise<HostingServer[]> {

@@ -31,7 +31,7 @@ const messages = defineMessages({
 	},
 	reloadToUpdate: {
 		id: 'app.action-bar.reload-to-update',
-		defaultMessage: 'Reload to update',
+		defaultMessage: 'Install and restart',
 	},
 	excitedRinthbotAlt: {
 		id: 'app.hosting.update-required.rinthbot-alt',

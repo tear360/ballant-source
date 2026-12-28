@@ -105,7 +105,7 @@
     "message": "Primary instance"
   },
   "app.action-bar.reload-to-update": {
-    "message": "Reload to update"
+    "message": "Install and restart"
   },
   "app.action-bar.show-downloads": {
     "message": "Show active downloads"
@@ -3780,7 +3780,7 @@
     "message": "Synced resource packs"
   },
   "app.update-popup.body.download-complete": {
-    "message": "Ballant v{version} has finished downloading. Reload to update now, or automatically when you close Ballant."
+    "message": "Ballant v{version} is ready to install. Install the update now; Ballant will restart."
   },
   "app.update-popup.body.linux": {
     "message": "Ballant v{version} is available. Use your package manager to update for the latest features and fixes!"
@@ -3798,7 +3798,7 @@
     "message": "Download complete"
   },
   "app.update-popup.reload": {
-    "message": "Reload to update"
+    "message": "Install and restart"
   },
   "app.update-popup.title": {
     "message": "Update available"
