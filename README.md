@@ -3,10 +3,10 @@
 	<img alt="Ballant Logo Vertical" src="modesombre.png">
 </picture>
 
-## Ballant Launcher
+##                                                                       Ballant
 
 Un launcher minecraft basé sur Modrinth App.
 
-## License
+##                                                                      License
 
 All packages in this repository are licensed under their respective licenses. See the [copying guidelines](COPYING.md) for details, including restrictions on Modrinth branding.
