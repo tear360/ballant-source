@@ -1,56 +1,13 @@
 <template>
 	<svg
 		xmlns="http://www.w3.org/2000/svg"
-		viewBox="0 0 640 100"
+		width="488"
+		height="128"
+		viewBox="0 0 488 128"
 		role="img"
 		aria-label="Ballant"
-		:class="{ animate }"
 	>
-		<rect x="4" y="4" width="92" height="92" rx="24" fill="var(--color-brand)" />
-		<path
-			d="M36 28V72M36 28H50A12 12 0 0 1 50 52H36M36 52H54A10 10 0 0 1 54 72H36"
-			fill="none"
-			stroke="#ffffff"
-			stroke-width="10"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-		<circle cx="74" cy="26" r="8" fill="#ffb648" class="ball" />
-		<text
-			x="122"
-			y="74"
-			fill="currentColor"
-			font-family="ui-sans-serif, system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-			font-size="76"
-			font-weight="800"
-			letter-spacing="-2"
-		>
-			Ballant
-		</text>
+		<g transform="translate(20 24) scale(1)" fill="none"><circle cx="40" cy="12" r="6" fill="#D9480F"/><path d="M40 12 52 50" stroke="#D9480F" stroke-width="6" stroke-linecap="round"/><circle cx="54" cy="56" r="13" fill="#D9480F"/><path d="M12 50Q22 70 40 72" stroke="#D9480F" stroke-width="6" stroke-linecap="round"/></g><path transform="translate(120.00 82) scale(0.04800 -0.04800)" d="M600 189Q600 133 572.5 90.5Q545 48 493.0 24.0Q441 0 370 0H69V698H357Q428 698 479.5 675.0Q531 652 557.5 611.0Q584 570 584 518Q584 457 551.5 416.0Q519 375 465 358Q524 347 562.0 299.0Q600 251 600 189ZM209 410H337Q387 410 414.0 432.5Q441 455 441 497Q441 539 414.0 562.0Q387 585 337 585H209ZM458 206Q458 251 428.0 276.5Q398 302 347 302H209V114H350Q401 114 429.5 138.0Q458 162 458 206Z" fill="currentColor"/><path transform="translate(150.86 82) scale(0.04800 -0.04800)" d="M286 563Q348 563 394.5 538.0Q441 513 469 475V554H610V0H469V81Q442 42 394.5 16.5Q347 -9 285 -9Q215 -9 157.5 27.0Q100 63 66.5 128.5Q33 194 33 279Q33 363 66.5 428.0Q100 493 157.5 528.0Q215 563 286 563ZM322 440Q283 440 250.0 421.0Q217 402 196.5 365.5Q176 329 176 279Q176 229 196.5 191.5Q217 154 250.5 134.0Q284 114 322 114Q361 114 395.0 133.5Q429 153 449.0 189.5Q469 226 469 277Q469 328 449.0 364.5Q429 401 395.0 420.5Q361 440 322 440Z" fill="currentColor"/><path transform="translate(183.41 82) scale(0.04800 -0.04800)" d="M209 740V0H69V740Z" fill="currentColor"/><path transform="translate(196.75 82) scale(0.04800 -0.04800)" d="M209 740V0H69V740Z" fill="currentColor"/><path transform="translate(210.10 82) scale(0.04800 -0.04800)" d="M286 563Q348 563 394.5 538.0Q441 513 469 475V554H610V0H469V81Q442 42 394.5 16.5Q347 -9 285 -9Q215 -9 157.5 27.0Q100 63 66.5 128.5Q33 194 33 279Q33 363 66.5 428.0Q100 493 157.5 528.0Q215 563 286 563ZM322 440Q283 440 250.0 421.0Q217 402 196.5 365.5Q176 329 176 279Q176 229 196.5 191.5Q217 154 250.5 134.0Q284 114 322 114Q361 114 395.0 133.5Q429 153 449.0 189.5Q469 226 469 277Q469 328 449.0 364.5Q429 401 395.0 420.5Q361 440 322 440Z" fill="currentColor"/><path transform="translate(242.64 82) scale(0.04800 -0.04800)" d="M597 325V0H457V306Q457 372 424.0 407.5Q391 443 334 443Q276 443 242.5 407.5Q209 372 209 306V0H69V554H209V485Q237 521 280.5 541.5Q324 562 376 562Q475 562 536.0 499.5Q597 437 597 325Z" fill="currentColor"/><path transform="translate(274.37 82) scale(0.04800 -0.04800)" d="M232 439V171Q232 143 245.5 130.5Q259 118 291 118H356V0H268Q91 0 91 172V439H25V554H91V691H232V554H356V439Z" fill="currentColor"/><path transform="translate(292.99 82) scale(0.04800 -0.04800)" d="" fill="currentColor"/><path transform="translate(304.42 82) scale(0.04800 -0.04800)" d="M389 707Q506 707 594.0 647.0Q682 587 717 481H556Q532 531 488.5 556.0Q445 581 388 581Q327 581 279.5 552.5Q232 524 205.5 472.0Q179 420 179 350Q179 281 205.5 228.5Q232 176 279.5 147.5Q327 119 388 119Q445 119 488.5 144.5Q532 170 556 220H717Q682 113 594.5 53.5Q507 -6 389 -6Q289 -6 208.5 39.5Q128 85 81.5 166.0Q35 247 35 350Q35 453 81.5 534.5Q128 616 208.5 661.5Q289 707 389 707Z" fill="currentColor"/><path transform="translate(341.28 82) scale(0.04800 -0.04800)" d="M209 740V0H69V740Z" fill="currentColor"/><path transform="translate(354.62 82) scale(0.04800 -0.04800)" d="M54 702Q54 737 78.5 760.5Q103 784 140 784Q177 784 201.5 760.5Q226 737 226 702Q226 667 201.5 643.5Q177 620 140 620Q103 620 78.5 643.5Q54 667 54 702ZM209 554V0H69V554Z" fill="currentColor"/><path transform="translate(367.97 82) scale(0.04800 -0.04800)" d="M580 235H175Q180 175 217.0 141.0Q254 107 308 107Q386 107 419 174H570Q546 94 478.0 42.5Q410 -9 311 -9Q231 -9 167.5 26.5Q104 62 68.5 127.0Q33 192 33 277Q33 363 68.0 428.0Q103 493 166.0 528.0Q229 563 311 563Q390 563 452.5 529.0Q515 495 549.5 432.5Q584 370 584 289Q584 259 580 235ZM439 329Q438 383 400.0 415.5Q362 448 307 448Q255 448 219.5 416.5Q184 385 176 329Z" fill="currentColor"/><path transform="translate(397.58 82) scale(0.04800 -0.04800)" d="M597 325V0H457V306Q457 372 424.0 407.5Q391 443 334 443Q276 443 242.5 407.5Q209 372 209 306V0H69V554H209V485Q237 521 280.5 541.5Q324 562 376 562Q475 562 536.0 499.5Q597 437 597 325Z" fill="currentColor"/><path transform="translate(429.31 82) scale(0.04800 -0.04800)" d="M232 439V171Q232 143 245.5 130.5Q259 118 291 118H356V0H268Q91 0 91 172V439H25V554H91V691H232V554H356V439Z" fill="currentColor"/>
 	</svg>
 </template>
 
-<script setup>
-defineProps({
-	animate: {
-		type: Boolean,
-		default: false,
-	},
-})
-</script>
-
-<style scoped>
-.animate .ball {
-	animation: ball-bounce 1.2s ease-in-out infinite;
-}
-
-@keyframes ball-bounce {
-	0%,
-	100% {
-		transform: translateY(0);
-	}
-	50% {
-		transform: translateY(-6px);
-	}
-}
-</style>

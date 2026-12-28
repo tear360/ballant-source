@@ -485,6 +485,14 @@ fn main() {
                         "hosting_stop",
                         "hosting_status",
                         "hosting_logs",
+                        "hosting_command",
+                        "hosting_players",
+                        "hosting_files",
+                        "hosting_read_file",
+                        "hosting_write_file",
+                        "hosting_delete_path",
+                        "hosting_content",
+                        "hosting_add_content",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

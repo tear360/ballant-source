@@ -48,19 +48,19 @@
 	>
 		<div class="flex flex-col gap-4">
 			<p class="m-0 text-secondary">{{ formatMessage(messages.chooseAccountType) }}</p>
-			<div class="flex flex-col gap-2 sm:flex-row">
+			<div class="flex flex-col gap-2">
 				<Button
 					type="colored"
 					color="brand"
 					:disabled="loginDisabled"
-					class="flex-1"
+					class="w-full"
 					@click="loginMicrosoft()"
 				>
 					<SpinnerIcon v-if="loginDisabled" class="animate-spin" />
 					<LogInIcon v-else />
 					{{ formatMessage(messages.microsoftAccount) }}
 				</Button>
-				<Button :disabled="loginDisabled" class="flex-1" @click="offlineMode = true">
+				<Button :disabled="loginDisabled" class="w-full" @click="offlineMode = true">
 					{{ formatMessage(messages.offlineAccount) }}
 				</Button>
 			</div>

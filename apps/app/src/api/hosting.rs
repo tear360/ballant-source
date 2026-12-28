@@ -8,14 +8,17 @@ use std::process::Stdio;
 use std::sync::{Arc, LazyLock};
 use tauri::plugin::TauriPlugin;
 use tauri_plugin_http::reqwest;
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
-use tokio::process::{Child, Command};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 
 const USER_AGENT: &str = "Ballant/1.0.0 (https://github.com/tear360/ballant)";
 const BORE_URL: &str =
     "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-pc-windows-msvc.zip";
 const MAX_LOG_LINES: usize = 500;
+const FABRIC_INSTALLER_META: &str =
+    "https://maven.fabricmc.net/net/fabricmc/fabric-installer/maven-metadata.xml";
+const MAX_EDIT_FILE_SIZE: u64 = 1_000_000;
 
 pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("hosting")
@@ -28,6 +31,14 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_stop,
             hosting_status,
             hosting_logs,
+            hosting_command,
+            hosting_players,
+            hosting_files,
+            hosting_read_file,
+            hosting_write_file,
+            hosting_delete_path,
+            hosting_content,
+            hosting_add_content,
         ])
         .on_event(|_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
@@ -58,8 +69,38 @@ pub struct HostingServerView {
     pub tunnel_error: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct FileEntry {
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayerEntry {
+    pub name: String,
+    pub uuid: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayersView {
+    pub online: Vec<String>,
+    pub ops: Vec<PlayerEntry>,
+    pub whitelist: Vec<PlayerEntry>,
+    pub banned: Vec<PlayerEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContentView {
+    pub kind: Option<String>,
+    pub dir: Option<String>,
+    pub files: Vec<FileEntry>,
+}
+
 struct RunningServer {
     child: Child,
+    stdin: Option<Arc<Mutex<ChildStdin>>>,
+    online: Arc<Mutex<Vec<String>>>,
     tunnel: Option<Child>,
     address: Arc<Mutex<Option<String>>>,
     tunnel_error: Arc<Mutex<Option<String>>>,
@@ -94,6 +135,16 @@ async fn save_servers(root: &Path, servers: &[LocalServer]) -> anyhow::Result<()
     Ok(())
 }
 
+async fn find_server(id: &str) -> anyhow::Result<(PathBuf, LocalServer)> {
+    let root = root_dir().await?;
+    let servers = load_servers(&root).await;
+    let server = servers
+        .into_iter()
+        .find(|s| s.id == id)
+        .ok_or_else(|| anyhow!("Serveur introuvable"))?;
+    Ok((root.join("servers").join(id), server))
+}
+
 async fn get_json(url: &str) -> anyhow::Result<Value> {
     let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
     let response = client
@@ -104,6 +155,67 @@ async fn get_json(url: &str) -> anyhow::Result<Value> {
         .error_for_status()?;
     let text = response.text().await?;
     Ok(serde_json::from_str::<Value>(&text)?)
+}
+
+async fn get_text(url: &str) -> anyhow::Result<String> {
+    let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
+    let response = client.get(url).send().await?.error_for_status()?;
+    Ok(response.text().await?)
+}
+
+async fn install_fabric_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+    let meta = get_text(FABRIC_INSTALLER_META).await?;
+    let version = meta
+        .split("<release>")
+        .nth(1)
+        .and_then(|s| s.split("</release>").next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("2.0.1")
+        .to_string();
+    let installer = root.join("fabric-installer.jar");
+    let url = format!(
+        "https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}/fabric-installer-{version}.jar"
+    );
+    download_to(&url, &installer)
+        .await
+        .context("téléchargement de l'installeur Fabric échoué")?;
+    let java = resolve_java(java_major_for(mc_version)).await?;
+    let mut command = Command::new(&java);
+    command
+        .arg("-jar")
+        .arg(&installer)
+        .arg("server")
+        .arg("-mcversion")
+        .arg(mc_version)
+        .arg("-downloadMinecraft")
+        .arg("-dir")
+        .arg(dir)
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let output = command
+        .output()
+        .await
+        .context("impossible de lancer l'installeur Fabric")?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = stderr
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("erreur inconnue");
+        return Err(anyhow!("Installation Fabric échouée : {detail}"));
+    }
+    if !dir.join("fabric-server-launch.jar").exists() {
+        return Err(anyhow!(
+            "L'installation Fabric n'a pas créé fabric-server-launch.jar"
+        ));
+    }
+    Ok(())
 }
 
 async fn download_to(url: &str, dest: &Path) -> anyhow::Result<()> {
@@ -179,17 +291,7 @@ async fn resolve_jar_url(software: &str, mc_version: &str) -> anyhow::Result<Str
         "purpur" => Ok(format!(
             "https://api.purpurmc.org/v2/purpur/{mc_version}/latest/download"
         )),
-        "fabric" => {
-            let loaders = get_json("https://meta.fabricmc.net/v2/versions/loader").await?;
-            let loader = loaders
-                .as_array()
-                .and_then(|l| l.first())
-                .and_then(|v| v["loader"]["version"].as_str())
-                .ok_or_else(|| anyhow!("Version du loader Fabric introuvable"))?;
-            Ok(format!(
-                "https://meta.fabricmc.net/v2/versions/loader/{mc_version}/{loader}/server/jar"
-            ))
-        }
+
         other => Err(anyhow!("Logiciel inconnu : {other}")),
     }
 }
@@ -201,13 +303,31 @@ fn free_port() -> u16 {
         .unwrap_or(25565)
 }
 
-fn spawn_log_reader<R>(reader: R, logs: Arc<Mutex<Vec<String>>>)
+fn apply_player_event(line: &str, online: &mut Vec<String>) {
+    let Some(index) = line.find("]: ") else { return };
+    let body = line[index + 3..].trim();
+    if let Some(name) = body.strip_suffix(" joined the game") {
+        let name = name.trim();
+        if !name.is_empty() && !online.iter().any(|n| n == name) {
+            online.push(name.to_string());
+        }
+    } else if let Some(name) = body
+        .strip_suffix(" left the game")
+        .or_else(|| body.strip_suffix(" lost connection"))
+    {
+        let name = name.trim();
+        online.retain(|n| n != name);
+    }
+}
+
+fn spawn_log_reader<R>(reader: R, logs: Arc<Mutex<Vec<String>>>, online: Arc<Mutex<Vec<String>>>)
 where
     R: AsyncRead + Unpin + Send + 'static,
 {
     tokio::spawn(async move {
         let mut lines = BufReader::new(reader).lines();
         while let Ok(Some(line)) = lines.next_line().await {
+            apply_player_event(&line, &mut *online.lock().await);
             let mut buffer = logs.lock().await;
             buffer.push(line);
             if buffer.len() > MAX_LOG_LINES {
@@ -294,7 +414,8 @@ async fn start_tunnel(
                             *address.lock().await = Some(addr);
                         }
                     }
-                } else if line.to_lowercase().contains("error") || line.to_lowercase().contains("failed")
+                } else if line.to_lowercase().contains("error")
+                    || line.to_lowercase().contains("failed")
                 {
                     *tunnel_error.lock().await = Some(line.trim().to_string());
                 }
@@ -305,6 +426,7 @@ async fn start_tunnel(
 }
 
 async fn stop_entry(mut entry: RunningServer) {
+    entry.stdin = None;
     let _ = entry.child.kill().await;
     let _ = entry.child.wait().await;
     if let Some(mut tunnel) = entry.tunnel {
@@ -325,19 +447,26 @@ async fn stop_all() {
 
 async fn view_for(server: LocalServer) -> HostingServerView {
     let id = server.id.clone();
-    let mut map = RUNNING.lock().await;
-    let dead = match map.get_mut(&id) {
-        Some(entry) => matches!(entry.child.try_wait(), Ok(Some(_))),
-        None => false,
+    let (dead_entry, handles) = {
+        let mut map = RUNNING.lock().await;
+        let dead = match map.get_mut(&id) {
+            Some(entry) => matches!(entry.child.try_wait(), Ok(Some(_))),
+            None => false,
+        };
+        let dead_entry = if dead { map.remove(&id) } else { None };
+        let handles = map
+            .get(&id)
+            .map(|entry| (entry.address.clone(), entry.tunnel_error.clone()));
+        (dead_entry, handles)
     };
-    if dead && let Some(entry) = map.remove(&id) {
+    if let Some(entry) = dead_entry {
         stop_entry(entry).await;
     }
-    let (running, address, tunnel_error) = match map.get(&id) {
-        Some(entry) => (
+    let (running, address, tunnel_error) = match handles {
+        Some((address, tunnel_error)) => (
             true,
-            entry.address.lock().await.clone(),
-            entry.tunnel_error.lock().await.clone(),
+            address.lock().await.clone(),
+            tunnel_error.lock().await.clone(),
         ),
         None => (false, None, None),
     };
@@ -351,6 +480,56 @@ async fn view_for(server: LocalServer) -> HostingServerView {
         address,
         tunnel_error,
     }
+}
+
+/// Resolves a relative path inside the server folder and blocks path traversal.
+fn safe_rel_path(rel: &str) -> anyhow::Result<PathBuf> {
+    let cleaned = rel.trim().replace('\\', "/");
+    let mut out = PathBuf::new();
+    for part in cleaned.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." || part.contains(':') {
+            return Err(anyhow!("Chemin interdit"));
+        }
+        out.push(part);
+    }
+    Ok(out)
+}
+
+fn content_kind(software: &str) -> Option<&'static str> {
+    match software {
+        "fabric" => Some("mods"),
+        "paper" | "purpur" => Some("plugins"),
+        _ => None,
+    }
+}
+
+async fn read_player_list(path: &Path) -> Vec<PlayerEntry> {
+    let Ok(text) = tokio::fs::read_to_string(path).await else {
+        return Vec::new();
+    };
+    let Ok(list) = serde_json::from_str::<Value>(&text) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(items) = list.as_array() {
+        for item in items {
+            let name = item["name"].as_str().or_else(|| item["displayName"].as_str());
+            let Some(name) = name else { continue };
+            let uuid = item["uuid"]
+                .as_str()
+                .or_else(|| item["id"].as_str())
+                .map(|s| s.to_string());
+            out.push(PlayerEntry {
+                name: name.to_string(),
+                uuid,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
 }
 
 #[tauri::command]
@@ -449,10 +628,14 @@ pub async fn hosting_create(
     tokio::fs::create_dir_all(&dir).await?;
 
     let result: anyhow::Result<LocalServer> = async {
-        let jar_url = resolve_jar_url(&software, &mc_version).await?;
-        download_to(&jar_url, &dir.join("server.jar"))
-            .await
-            .context("téléchargement du serveur échoué")?;
+        if software == "fabric" {
+            install_fabric_server(&root, &dir, &mc_version).await?;
+        } else {
+            let jar_url = resolve_jar_url(&software, &mc_version).await?;
+            download_to(&jar_url, &dir.join("server.jar"))
+                .await
+                .context("téléchargement du serveur échoué")?;
+        }
         tokio::fs::write(dir.join("eula.txt"), "eula=true\n").await?;
         let port = free_port();
         let properties = format!(
@@ -486,28 +669,26 @@ pub async fn hosting_create(
 
 #[tauri::command]
 pub async fn hosting_start(id: String) -> Result<HostingServerView> {
-    let root = root_dir().await?;
-    let servers = load_servers(&root).await;
-    let server = servers
-        .into_iter()
-        .find(|s| s.id == id)
-        .ok_or_else(|| anyhow!("Serveur introuvable"))?;
+    let (dir, server) = find_server(&id).await?;
 
-    {
+    let dead_entry = {
         let mut map = RUNNING.lock().await;
-        if let Some(entry) = map.get_mut(&id) {
-            if matches!(entry.child.try_wait(), Ok(Some(_))) {
-                if let Some(entry) = map.remove(&id) {
-                    stop_entry(entry).await;
-                }
-            } else {
+        let dead = map
+            .get_mut(&id)
+            .map(|entry| matches!(entry.child.try_wait(), Ok(Some(_))));
+        match dead {
+            Some(true) => map.remove(&id),
+            Some(false) => {
                 drop(map);
                 return Ok(view_for(server).await);
             }
+            None => None,
         }
+    };
+    if let Some(entry) = dead_entry {
+        stop_entry(entry).await;
     }
 
-    let dir = root.join("servers").join(&id);
     let java = resolve_java(java_major_for(&server.mc_version)).await?;
 
     let logs: Arc<Mutex<Vec<String>>> = {
@@ -519,27 +700,35 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         entry.clone()
     };
 
+    let jar_name = if server.software == "fabric" {
+        "fabric-server-launch.jar"
+    } else {
+        "server.jar"
+    };
     let mut command = Command::new(&java);
     command
         .arg("-Xmx2G")
         .arg("-jar")
-        .arg("server.jar")
+        .arg(jar_name)
         .arg("nogui")
         .current_dir(&dir)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
     command.creation_flags(0x08000000);
 
     let mut child = command.spawn().context("impossible de lancer Java")?;
+    let stdin = child.stdin.take().map(|s| Arc::new(Mutex::new(s)));
+    let online: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     if let Some(stdout) = child.stdout.take() {
-        spawn_log_reader(stdout, logs.clone());
+        spawn_log_reader(stdout, logs.clone(), online.clone());
     }
     if let Some(stderr) = child.stderr.take() {
-        spawn_log_reader(stderr, logs.clone());
+        spawn_log_reader(stderr, logs.clone(), online.clone());
     }
 
+    let root = root_dir().await?;
     let address = Arc::new(Mutex::new(None::<String>));
     let tunnel_error = Arc::new(Mutex::new(None::<String>));
     let tunnel = match ensure_bore(&root).await {
@@ -569,6 +758,8 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         id.clone(),
         RunningServer {
             child,
+            stdin,
+            online,
             tunnel,
             address: address.clone(),
             tunnel_error: tunnel_error.clone(),
@@ -592,28 +783,19 @@ pub async fn hosting_stop(id: String) -> Result<HostingServerView> {
     if let Some(entry) = entry {
         stop_entry(entry).await;
     }
-    let root = root_dir().await?;
-    let servers = load_servers(&root).await;
-    let server = servers
-        .into_iter()
-        .find(|s| s.id == id)
-        .ok_or_else(|| anyhow!("Serveur introuvable"))?;
+    let (_, server) = find_server(&id).await?;
     Ok(view_for(server).await)
 }
 
 #[tauri::command]
 pub async fn hosting_status(id: String) -> Result<HostingServerView> {
-    let root = root_dir().await?;
-    let servers = load_servers(&root).await;
-    let server = servers
-        .into_iter()
-        .find(|s| s.id == id)
-        .ok_or_else(|| anyhow!("Serveur introuvable"))?;
+    let (_, server) = find_server(&id).await?;
     Ok(view_for(server).await)
 }
 
 #[tauri::command]
 pub async fn hosting_delete(id: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
     let entry = RUNNING.lock().await.remove(&id);
     if let Some(entry) = entry {
         stop_entry(entry).await;
@@ -622,7 +804,6 @@ pub async fn hosting_delete(id: String) -> Result<()> {
     let mut servers = load_servers(&root).await;
     servers.retain(|s| s.id != id);
     save_servers(&root, &servers).await?;
-    let dir = root.join("servers").join(&id);
     if dir.exists() {
         let _ = tokio::fs::remove_dir_all(&dir).await;
     }
@@ -638,4 +819,183 @@ pub async fn hosting_logs(id: String) -> Result<Vec<String>> {
     };
     let lines = arc.lock().await.clone();
     Ok(lines)
+}
+
+#[tauri::command]
+pub async fn hosting_command(id: String, command: String) -> Result<()> {
+    let command = command.trim();
+    if command.is_empty() {
+        return Ok(());
+    }
+    let stdin = {
+        let map = RUNNING.lock().await;
+        let Some(entry) = map.get(&id) else {
+            return Err(anyhow!("Le serveur n'est pas démarré").into());
+        };
+        let Some(stdin) = entry.stdin.as_ref() else {
+            return Err(anyhow!("La console du serveur n'est pas disponible").into());
+        };
+        stdin.clone()
+    };
+    let mut stdin = stdin.lock().await;
+    stdin
+        .write_all(format!("{command}\n").as_bytes())
+        .await
+        .context("impossible d'envoyer la commande")?;
+    stdin.flush().await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_players(id: String) -> Result<PlayersView> {
+    let (dir, _) = find_server(&id).await?;
+    let online_arc = {
+        let map = RUNNING.lock().await;
+        map.get(&id).map(|entry| entry.online.clone())
+    };
+    let online: Vec<String> = match online_arc {
+        Some(arc) => arc.lock().await.clone(),
+        None => Vec::new(),
+    };
+
+    Ok(PlayersView {
+        online,
+        ops: read_player_list(&dir.join("ops.json")).await,
+        whitelist: read_player_list(&dir.join("whitelist.json")).await,
+        banned: read_player_list(&dir.join("banned-players.json")).await,
+    })
+}
+
+#[tauri::command]
+pub async fn hosting_files(id: String, path: String) -> Result<Vec<FileEntry>> {
+    let (dir, _) = find_server(&id).await?;
+    let target = if path.trim().is_empty() {
+        dir
+    } else {
+        dir.join(safe_rel_path(&path)?)
+    };
+    let mut entries = Vec::new();
+    let mut reader = tokio::fs::read_dir(&target)
+        .await
+        .context("dossier introuvable")?;
+    while let Some(entry) = reader.next_entry().await? {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let meta = entry.metadata().await?;
+        entries.push(FileEntry {
+            name,
+            is_dir: meta.is_dir(),
+            size: meta.len(),
+        });
+    }
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(entries)
+}
+
+#[tauri::command]
+pub async fn hosting_read_file(id: String, path: String) -> Result<String> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let target = dir.join(rel);
+    let meta = tokio::fs::metadata(&target)
+        .await
+        .context("fichier introuvable")?;
+    if meta.len() > MAX_EDIT_FILE_SIZE {
+        return Err(anyhow!("Fichier trop grand pour l'éditeur").into());
+    }
+    let bytes = tokio::fs::read(&target).await?;
+    String::from_utf8(bytes).map_err(|_| anyhow!("Fichier binaire non modifiable").into())
+}
+
+#[tauri::command]
+pub async fn hosting_write_file(id: String, path: String, content: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let target = dir.join(rel);
+    if let Some(parent) = target.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    tokio::fs::write(target, content).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_delete_path(id: String, path: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let target = dir.join(rel);
+    let meta = tokio::fs::metadata(&target).await?;
+    if meta.is_dir() {
+        tokio::fs::remove_dir_all(&target).await?;
+    } else {
+        tokio::fs::remove_file(&target).await?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_content(id: String) -> Result<ContentView> {
+    let (dir, server) = find_server(&id).await?;
+    let kind = content_kind(&server.software).map(|s| s.to_string());
+    let Some(kind_ref) = kind.as_deref() else {
+        return Ok(ContentView {
+            kind: None,
+            dir: None,
+            files: Vec::new(),
+        });
+    };
+    let content_dir = dir.join(kind_ref);
+    let mut files = Vec::new();
+    if let Ok(mut reader) = tokio::fs::read_dir(&content_dir).await {
+        while let Some(entry) = reader.next_entry().await? {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let meta = entry.metadata().await?;
+            if meta.is_file() && name.to_lowercase().ends_with(".jar") {
+                files.push(FileEntry {
+                    name,
+                    is_dir: false,
+                    size: meta.len(),
+                });
+            }
+        }
+    }
+    files.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(ContentView {
+        kind: Some(kind_ref.to_string()),
+        dir: Some(kind_ref.to_string()),
+        files,
+    })
+}
+
+#[tauri::command]
+pub async fn hosting_add_content(id: String, source_path: String) -> Result<()> {
+    let (dir, server) = find_server(&id).await?;
+    let Some(kind) = content_kind(&server.software) else {
+        return Err(anyhow!("Ce logiciel n'accepte pas de mods ni de plugins").into());
+    };
+    let source = PathBuf::from(&source_path);
+    let Some(file_name) = source.file_name().map(|n| n.to_string_lossy().to_string()) else {
+        return Err(anyhow!("Fichier invalide").into());
+    };
+    if !file_name.to_lowercase().ends_with(".jar") {
+        return Err(anyhow!("Choisis un fichier .jar").into());
+    }
+    let content_dir = dir.join(kind);
+    tokio::fs::create_dir_all(&content_dir).await?;
+    tokio::fs::copy(&source, content_dir.join(&file_name))
+        .await
+        .context("copie du fichier échouée")?;
+    Ok(())
 }

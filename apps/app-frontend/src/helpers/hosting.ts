@@ -1,0 +1,119 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export type HostingServer = {
+	id: string
+	name: string
+	software: string
+	mc_version: string
+	port: number
+	running: boolean
+	address: string | null
+	tunnel_error: string | null
+}
+
+export type HostingFileEntry = {
+	name: string
+	is_dir: boolean
+	size: number
+}
+
+export type HostingPlayerEntry = {
+	name: string
+	uuid: string | null
+}
+
+export type HostingPlayers = {
+	online: string[]
+	ops: HostingPlayerEntry[]
+	whitelist: HostingPlayerEntry[]
+	banned: HostingPlayerEntry[]
+}
+
+export type HostingContent = {
+	kind: string | null
+	dir: string | null
+	files: HostingFileEntry[]
+}
+
+export function cleanError(error: unknown): string {
+	const raw = error instanceof Error ? error.message : String(error)
+	return raw.replace(/^Error:\s*/i, '')
+}
+
+export async function hostingList(): Promise<HostingServer[]> {
+	return await invoke<HostingServer[]>('plugin:hosting|hosting_list')
+}
+
+export async function hostingVersions(software: string): Promise<string[]> {
+	return await invoke<string[]>('plugin:hosting|hosting_versions', { software })
+}
+
+export async function hostingCreate(
+	name: string,
+	software: string,
+	mcVersion: string,
+): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_create', {
+		name,
+		software,
+		mcVersion,
+	})
+}
+
+export async function hostingStart(id: string): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_start', { id })
+}
+
+export async function hostingStop(id: string): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_stop', { id })
+}
+
+export async function hostingStatus(id: string): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_status', { id })
+}
+
+export async function hostingDelete(id: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_delete', { id })
+}
+
+export async function hostingLogs(id: string): Promise<string[]> {
+	return await invoke<string[]>('plugin:hosting|hosting_logs', { id })
+}
+
+export async function hostingCommand(id: string, command: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_command', { id, command })
+}
+
+export async function hostingPlayers(id: string): Promise<HostingPlayers> {
+	return await invoke<HostingPlayers>('plugin:hosting|hosting_players', { id })
+}
+
+export async function hostingFiles(id: string, path: string): Promise<HostingFileEntry[]> {
+	return await invoke<HostingFileEntry[]>('plugin:hosting|hosting_files', { id, path })
+}
+
+export async function hostingReadFile(id: string, path: string): Promise<string> {
+	return await invoke<string>('plugin:hosting|hosting_read_file', { id, path })
+}
+
+export async function hostingWriteFile(id: string, path: string, content: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_write_file', { id, path, content })
+}
+
+export async function hostingDeletePath(id: string, path: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_delete_path', { id, path })
+}
+
+export async function hostingContent(id: string): Promise<HostingContent> {
+	return await invoke<HostingContent>('plugin:hosting|hosting_content', { id })
+}
+
+export async function hostingAddContent(id: string, sourcePath: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_add_content', { id, sourcePath })
+}
+
+export function formatFileSize(bytes: number): string {
+	if (bytes < 1024) return `${bytes} o`
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`
+	return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`
+}

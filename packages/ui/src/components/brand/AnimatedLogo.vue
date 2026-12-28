@@ -24,15 +24,23 @@
 				stroke-dasharray="90 118"
 			/>
 		</svg>
-		<svg width="100%" height="100%" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-			<path
-				d="M38 30V70M38 30H50A11 11 0 0 1 50 52H38M38 52H54A9 9 0 0 1 54 70H38"
-				fill="none"
-				stroke="var(--color-brand)"
-				stroke-width="8"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			/>
+		<svg width="100%" height="100%" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+			<g transform="translate(8 6)" fill="none">
+				<circle cx="40" cy="12" r="6" fill="var(--color-brand)" />
+				<path
+					d="M40 12 52 50"
+					stroke="var(--color-brand)"
+					stroke-width="6"
+					stroke-linecap="round"
+				/>
+				<circle cx="54" cy="56" r="13" fill="var(--color-brand)" />
+				<path
+					d="M12 50Q22 70 40 72"
+					stroke="var(--color-brand)"
+					stroke-width="6"
+					stroke-linecap="round"
+				/>
+			</g>
 		</svg>
 	</div>
 </template>

@@ -2,35 +2,7 @@
 	<Transition name="splash-fade" @after-leave="onAfterLeave">
 		<div v-if="!doneLoading" class="splash-screen" :class="`${theme.active}-mode`">
 			<div class="app-logo-wrapper" data-tauri-drag-region>
-				<svg
-					class="app-logo"
-					viewBox="0 0 640 100"
-					role="img"
-					aria-label="Ballant"
-					color="var(--color-contrast)"
-				>
-					<rect x="4" y="4" width="92" height="92" rx="24" fill="var(--color-brand)" />
-					<path
-						d="M36 28V72M36 28H50A12 12 0 0 1 50 52H36M36 52H54A10 10 0 0 1 54 72H36"
-						fill="none"
-						stroke="#ffffff"
-						stroke-width="10"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-					<circle cx="74" cy="26" r="8" fill="#ffb648" />
-					<text
-						x="122"
-						y="74"
-						fill="currentColor"
-						font-family="ui-sans-serif, system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-						font-size="76"
-						font-weight="800"
-						letter-spacing="-2"
-					>
-						Ballant
-					</text>
-				</svg>
+				<TextLogo class="app-logo" />
 				<ProgressBar class="loading-bar" :progress="progress" />
 				<span v-if="message" class="text-secondary">{{ message }}</span>
 			</div>
@@ -42,7 +14,7 @@
 </template>
 
 <script setup>
-import { defineMessages, injectLoadingState, useVIntl } from '@modrinth/ui'
+import { defineMessages, injectLoadingState, TextLogo, useVIntl } from '@modrinth/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import ProgressBar from '@/components/ui/ProgressBar.vue'
@@ -168,8 +140,8 @@ useAppEvent('loading', (e) => {
 }
 
 .app-logo {
-	height: 2.25rem;
-	width: fit-content;
+	height: 2.5rem;
+	width: auto;
 }
 
 .loading-bar {

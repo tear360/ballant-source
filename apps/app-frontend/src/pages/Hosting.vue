@@ -1,24 +1,41 @@
 <script setup lang="ts">
-import { CheckIcon, CopyIcon, PlayIcon, PlusIcon, ServerStackIcon, TrashIcon } from '@modrinth/assets'
-import { defineMessages, useVIntl } from '@modrinth/ui'
-import { invoke } from '@tauri-apps/api/core'
+import {
+	CheckIcon,
+	CopyIcon,
+	PlayIcon,
+	PlusIcon,
+	ServerStackIcon,
+	SpinnerIcon,
+	StopCircleIcon,
+	TrashIcon,
+} from '@modrinth/assets'
+import {
+	Admonition,
+	Button,
+	defineMessages,
+	IconButton,
+	Input,
+	NewModal,
+	useVIntl,
+} from '@modrinth/ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
+import {
+	cleanError,
+	hostingCreate,
+	hostingDelete,
+	hostingList,
+	hostingStart,
+	hostingStop,
+	hostingVersions,
+	type HostingServer,
+} from '@/helpers/hosting'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
 
 defineOptions({ name: 'HostingPage' })
 
-type HostingServer = {
-	id: string
-	name: string
-	software: string
-	mc_version: string
-	port: number
-	running: boolean
-	address: string | null
-	tunnel_error: string | null
-}
-
+const router = useRouter()
 const { formatMessage } = useVIntl()
 const messages = defineMessages({
 	title: { id: 'hosting.local.title', defaultMessage: 'Héberger un serveur' },
@@ -39,23 +56,26 @@ const messages = defineMessages({
 		id: 'hosting.local.empty',
 		defaultMessage: 'Aucun serveur. Crée ton premier serveur pour commencer.',
 	},
+	emptyHint: {
+		id: 'hosting.local.empty-hint',
+		defaultMessage: 'Choisis un logiciel et une version. Le launcher installe tout.',
+	},
 	start: { id: 'hosting.local.start', defaultMessage: 'Démarrer' },
 	starting: { id: 'hosting.local.starting', defaultMessage: 'Démarrage...' },
 	stop: { id: 'hosting.local.stop', defaultMessage: 'Arrêter' },
 	remove: { id: 'hosting.local.remove', defaultMessage: 'Supprimer' },
+	removeConfirm: {
+		id: 'hosting.local.remove-confirm',
+		defaultMessage: 'Clique encore pour supprimer',
+	},
 	online: { id: 'hosting.local.online', defaultMessage: 'En ligne' },
 	offline: { id: 'hosting.local.offline', defaultMessage: 'Arrêté' },
-	address: { id: 'hosting.local.address', defaultMessage: 'Adresse pour tes amis' },
 	connecting: {
 		id: 'hosting.local.connecting',
 		defaultMessage: 'Préparation du tunnel...',
 	},
-	localAddress: { id: 'hosting.local.local-address', defaultMessage: 'Adresse locale' },
 	copied: { id: 'hosting.local.copied', defaultMessage: 'Adresse copiée' },
 	copy: { id: 'hosting.local.copy', defaultMessage: 'Copier l’adresse' },
-	logs: { id: 'hosting.local.logs', defaultMessage: 'Journal' },
-	hideLogs: { id: 'hosting.local.hide-logs', defaultMessage: 'Cacher le journal' },
-	noLogs: { id: 'hosting.local.no-logs', defaultMessage: 'Aucun journal pour le moment.' },
 	versionsLoading: {
 		id: 'hosting.local.versions-loading',
 		defaultMessage: 'Chargement des versions...',
@@ -74,7 +94,8 @@ onMounted(breadcrumb.reset)
 const servers = ref<HostingServer[]>([])
 const loading = ref(true)
 const error = ref('')
-const showForm = ref(false)
+const createError = ref('')
+const modal = ref<InstanceType<typeof NewModal>>()
 const creating = ref(false)
 const name = ref('')
 const software = ref('vanilla')
@@ -82,9 +103,9 @@ const mcVersion = ref('')
 const versions = ref<string[]>([])
 const versionsLoading = ref(false)
 const busyId = ref<string | null>(null)
-const logsId = ref<string | null>(null)
-const logs = ref<string[]>([])
-const copied = ref(false)
+const copiedId = ref<string | null>(null)
+const confirmDeleteId = ref<string | null>(null)
+let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
 const softwareOptions = [
 	{ value: 'vanilla', label: 'Vanilla' },
@@ -93,14 +114,11 @@ const softwareOptions = [
 	{ value: 'fabric', label: 'Fabric' },
 ]
 
-const errorText = computed(() => {
-	if (!error.value) return ''
-	return error.value.replace(/^Error:\s*/i, '')
-})
+const errorText = computed(() => cleanError(error.value))
 
 async function refresh() {
 	try {
-		servers.value = await invoke<HostingServer[]>('plugin:hosting|hosting_list')
+		servers.value = await hostingList()
 	} catch (e) {
 		console.error('hosting_list failed', e)
 	} finally {
@@ -112,43 +130,38 @@ async function loadVersions() {
 	versionsLoading.value = true
 	versions.value = []
 	try {
-		const list = await invoke<string[]>('plugin:hosting|hosting_versions', {
-			software: software.value,
-		})
+		const list = await hostingVersions(software.value)
 		versions.value = list
 		if (list.length && !list.includes(mcVersion.value)) mcVersion.value = list[0]
 	} catch (e) {
-		error.value = String(e)
+		createError.value = cleanError(e)
 	} finally {
 		versionsLoading.value = false
 	}
 }
 
 watch(software, () => {
-	loadVersions()
+	if (modal.value) void loadVersions()
 })
 
 async function openCreate() {
 	error.value = ''
-	showForm.value = true
+	createError.value = ''
+	name.value = ''
+	modal.value?.show()
 	if (!versions.value.length) await loadVersions()
 }
 
 async function createServer() {
-	error.value = ''
+	createError.value = ''
 	if (!name.value.trim() || !mcVersion.value) return
 	creating.value = true
 	try {
-		await invoke('plugin:hosting|hosting_create', {
-			name: name.value,
-			software: software.value,
-			mcVersion: mcVersion.value,
-		})
-		name.value = ''
-		showForm.value = false
+		await hostingCreate(name.value, software.value, mcVersion.value)
+		modal.value?.hide()
 		await refresh()
 	} catch (e) {
-		error.value = String(e)
+		createError.value = cleanError(e)
 	} finally {
 		creating.value = false
 	}
@@ -158,10 +171,10 @@ async function startServer(server: HostingServer) {
 	error.value = ''
 	busyId.value = server.id
 	try {
-		await invoke('plugin:hosting|hosting_start', { id: server.id })
+		await hostingStart(server.id)
 		await refresh()
 	} catch (e) {
-		error.value = String(e)
+		error.value = cleanError(e)
 	} finally {
 		busyId.value = null
 	}
@@ -171,135 +184,233 @@ async function stopServer(server: HostingServer) {
 	error.value = ''
 	busyId.value = server.id
 	try {
-		await invoke('plugin:hosting|hosting_stop', { id: server.id })
+		await hostingStop(server.id)
 		await refresh()
 	} catch (e) {
-		error.value = String(e)
+		error.value = cleanError(e)
 	} finally {
 		busyId.value = null
 	}
 }
 
 async function deleteServer(server: HostingServer) {
+	if (confirmDeleteId.value !== server.id) {
+		confirmDeleteId.value = server.id
+		clearTimeout(confirmTimer)
+		confirmTimer = setTimeout(() => (confirmDeleteId.value = null), 4000)
+		return
+	}
+	confirmDeleteId.value = null
 	error.value = ''
 	busyId.value = server.id
 	try {
-		await invoke('plugin:hosting|hosting_delete', { id: server.id })
-		if (logsId.value === server.id) logsId.value = null
+		await hostingDelete(server.id)
 		await refresh()
 	} catch (e) {
-		error.value = String(e)
+		error.value = cleanError(e)
 	} finally {
 		busyId.value = null
 	}
 }
 
-async function toggleLogs(server: HostingServer) {
-	if (logsId.value === server.id) {
-		logsId.value = null
-		return
-	}
-	logsId.value = server.id
-	await loadLogs()
-}
-
-async function loadLogs() {
-	if (!logsId.value) return
+async function copyAddress(server: HostingServer) {
+	if (!server.address) return
 	try {
-		logs.value = await invoke<string[]>('plugin:hosting|hosting_logs', {
-			id: logsId.value,
-		})
-	} catch (e) {
-		console.error('hosting_logs failed', e)
-	}
-}
-
-async function copyAddress(address: string) {
-	try {
-		await navigator.clipboard.writeText(address)
-		copied.value = true
-		setTimeout(() => (copied.value = false), 2000)
+		await navigator.clipboard.writeText(server.address)
+		copiedId.value = server.id
+		setTimeout(() => {
+			if (copiedId.value === server.id) copiedId.value = null
+		}, 2000)
 	} catch (e) {
 		console.error('clipboard failed', e)
 	}
 }
 
+function openServer(server: HostingServer) {
+	void router.push(`/hosting/${server.id}`)
+}
+
 let refreshTimer: ReturnType<typeof setInterval> | undefined
-let logsTimer: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
-	refresh()
+	void refresh()
 	refreshTimer = setInterval(refresh, 3000)
-	logsTimer = setInterval(loadLogs, 1500)
 })
 
 onUnmounted(() => {
 	clearInterval(refreshTimer)
-	clearInterval(logsTimer)
+	clearTimeout(confirmTimer)
 })
 </script>
 
 <template>
 	<div class="box-border h-full overflow-y-auto p-6">
-		<div class="mx-auto flex max-w-4xl flex-col gap-6">
-			<div class="flex items-start justify-between gap-4">
+		<div class="mx-auto flex max-w-5xl flex-col gap-6">
+			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div class="flex items-center gap-3">
-					<ServerStackIcon class="h-8 w-8 text-brand" />
+					<div class="flex size-12 items-center justify-center rounded-2xl bg-button-bg">
+						<ServerStackIcon class="size-7 text-brand" />
+					</div>
 					<div>
-						<h1 class="text-2xl font-bold text-contrast">
+						<h1 class="m-0 text-2xl font-extrabold text-contrast">
 							{{ formatMessage(messages.title) }}
 						</h1>
-						<p class="text-secondary">{{ formatMessage(messages.subtitle) }}</p>
+						<p class="m-0 text-secondary">{{ formatMessage(messages.subtitle) }}</p>
 					</div>
 				</div>
-				<button
-					class="flex shrink-0 items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-[var(--color-accent-contrast)] transition hover:brightness-110"
-					@click="openCreate"
-				>
-					<PlusIcon class="h-4 w-4" />
+				<Button type="colored" color="brand" @click="openCreate">
+					<PlusIcon />
 					{{ formatMessage(messages.create) }}
-				</button>
+				</Button>
 			</div>
+
+			<Admonition v-if="errorText" type="critical" class="shadow-none">
+				{{ errorText }}
+			</Admonition>
 
 			<div
-				v-if="errorText"
-				class="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+				v-if="!loading && !servers.length"
+				class="flex flex-col items-center gap-4 rounded-2xl border border-surface-4 bg-bg-raised p-10 text-center shadow-card"
 			>
-				{{ errorText }}
+				<div class="flex size-16 items-center justify-center rounded-2xl bg-button-bg">
+					<ServerStackIcon class="size-9 text-brand" />
+				</div>
+				<div class="flex flex-col gap-1">
+					<h2 class="m-0 text-lg font-bold text-contrast">{{ formatMessage(messages.empty) }}</h2>
+					<p class="m-0 text-secondary">{{ formatMessage(messages.emptyHint) }}</p>
+				</div>
+				<Button type="colored" color="brand" size="lg" @click="openCreate">
+					<PlusIcon />
+					{{ formatMessage(messages.create) }}
+				</Button>
 			</div>
 
-			<div v-if="showForm" class="rounded-xl bg-bg-raised p-5 shadow-card">
-				<div class="grid gap-4 md:grid-cols-3">
-					<label class="flex flex-col gap-1 md:col-span-3">
-						<span class="text-sm font-medium text-secondary">{{ formatMessage(messages.name) }}</span>
-						<input
-							v-model="name"
-							type="text"
-							:placeholder="formatMessage(messages.namePlaceholder)"
-							class="rounded-lg border border-divider bg-surface px-3 py-2 text-contrast outline-none focus:border-brand"
-						/>
-					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-sm font-medium text-secondary">
-							{{ formatMessage(messages.software) }}
-						</span>
-						<select
-							v-model="software"
-							class="rounded-lg border border-divider bg-surface px-3 py-2 text-contrast outline-none focus:border-brand"
+			<div v-else class="grid gap-4 sm:grid-cols-2">
+				<div
+					v-for="server in servers"
+					:key="server.id"
+					class="group flex cursor-pointer flex-col gap-4 rounded-2xl border border-surface-4 bg-bg-raised p-5 shadow-card transition-all duration-150 hover:-translate-y-0.5 hover:border-brand hover:shadow-card"
+					@click="openServer(server)"
+				>
+					<div class="flex items-start gap-3">
+						<div
+							class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-button-bg transition-colors"
 						>
+							<ServerStackIcon class="size-6 text-brand" />
+						</div>
+						<div class="min-w-0 flex-1">
+							<h2 class="m-0 truncate text-lg font-bold text-contrast">{{ server.name }}</h2>
+							<p class="m-0 text-sm capitalize text-secondary">
+								{{ server.software }} · {{ server.mc_version }}
+							</p>
+						</div>
+						<span
+							class="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-4 px-2.5 py-1 text-xs font-semibold"
+							:class="server.running ? 'text-green' : 'text-secondary'"
+						>
+							<span
+								class="size-2 rounded-full"
+								:class="server.running ? 'bg-green' : 'bg-secondary'"
+							/>
+							{{ formatMessage(server.running ? messages.online : messages.offline) }}
+						</span>
+					</div>
+
+					<div class="rounded-xl border border-surface-4 bg-surface-2 p-3">
+						<div class="flex items-center justify-between gap-2">
+							<code class="min-w-0 truncate font-mono text-sm text-contrast">
+								localhost:{{ server.port }}
+							</code>
+							<span class="text-xs text-secondary">
+								{{ server.address ?? (server.running ? formatMessage(messages.connecting) : '') }}
+							</span>
+						</div>
+					</div>
+
+					<div class="mt-auto flex items-center gap-2" @click.stop>
+						<Button
+							v-if="!server.running"
+							type="colored"
+							color="brand"
+							size="sm"
+							:disabled="busyId === server.id"
+							:loading="busyId === server.id"
+							@click="startServer(server)"
+						>
+							<PlayIcon v-if="busyId !== server.id" />
+							{{ formatMessage(busyId === server.id ? messages.starting : messages.start) }}
+						</Button>
+						<Button
+							v-else
+							type="base"
+							size="sm"
+							:disabled="busyId === server.id"
+							@click="stopServer(server)"
+						>
+							<SpinnerIcon v-if="busyId === server.id" class="animate-spin" />
+							<StopCircleIcon v-else />
+							{{ formatMessage(messages.stop) }}
+						</Button>
+						<Button
+							v-if="server.running && server.address"
+							type="outlined"
+							size="sm"
+							@click="copyAddress(server)"
+						>
+							<CheckIcon v-if="copiedId === server.id" class="text-green" />
+							<CopyIcon v-else />
+							{{ formatMessage(copiedId === server.id ? messages.copied : messages.copy) }}
+						</Button>
+						<IconButton
+							class="ml-auto"
+							type="quiet"
+							color="red"
+							:label="
+								formatMessage(
+									confirmDeleteId === server.id ? messages.removeConfirm : messages.remove,
+								)
+							"
+							:disabled="busyId === server.id"
+							@click="deleteServer(server)"
+						>
+							<TrashIcon />
+						</IconButton>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<NewModal
+			ref="modal"
+			:header="formatMessage(messages.create)"
+			max-width="520px"
+		>
+			<div class="flex flex-col gap-4">
+				<label class="flex flex-col gap-1.5">
+					<span class="font-semibold text-contrast">{{ formatMessage(messages.name) }}</span>
+					<Input
+						v-model="name"
+						:placeholder="formatMessage(messages.namePlaceholder)"
+						maxlength="40"
+						autocomplete="off"
+						@keydown.enter.prevent="createServer"
+					/>
+				</label>
+				<div class="grid gap-4 sm:grid-cols-2">
+					<label class="flex flex-col gap-1.5">
+						<span class="font-semibold text-contrast">{{ formatMessage(messages.software) }}</span>
+						<select v-model="software" class="select-input">
 							<option v-for="option in softwareOptions" :key="option.value" :value="option.value">
 								{{ option.label }}
 							</option>
 						</select>
 					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-sm font-medium text-secondary">
-							{{ formatMessage(messages.version) }}
-						</span>
+					<label class="flex flex-col gap-1.5">
+						<span class="font-semibold text-contrast">{{ formatMessage(messages.version) }}</span>
 						<select
 							v-model="mcVersion"
+							class="select-input"
 							:disabled="versionsLoading || !versions.length"
-							class="rounded-lg border border-divider bg-surface px-3 py-2 text-contrast outline-none focus:border-brand disabled:opacity-50"
 						>
 							<option v-if="versionsLoading" value="">
 								{{ formatMessage(messages.versionsLoading) }}
@@ -309,141 +420,48 @@ onUnmounted(() => {
 							</option>
 						</select>
 					</label>
-					<div class="flex items-end gap-2">
-						<button
-							class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-[var(--color-accent-contrast)] transition hover:brightness-110 disabled:opacity-50"
-							:disabled="creating || !name.trim() || !mcVersion"
-							@click="createServer"
-						>
-							{{ formatMessage(creating ? messages.creating : messages.submit) }}
-						</button>
-						<button
-							class="rounded-lg px-4 py-2 font-semibold text-secondary transition hover:bg-button-bg"
-							:disabled="creating"
-							@click="showForm = false"
-						>
-							{{ formatMessage(messages.cancel) }}
-						</button>
-					</div>
 				</div>
-			</div>
-
-			<div
-				v-if="!loading && !servers.length"
-				class="rounded-xl bg-bg-raised p-8 text-center text-secondary shadow-card"
-			>
-				{{ formatMessage(messages.empty) }}
-			</div>
-
-			<div
-				v-for="server in servers"
-				:key="server.id"
-				class="rounded-xl bg-bg-raised p-5 shadow-card"
-			>
-				<div class="flex flex-wrap items-start justify-between gap-4">
-					<div class="min-w-0">
-						<div class="flex items-center gap-2">
-							<h2 class="truncate text-lg font-bold text-contrast">{{ server.name }}</h2>
-							<span
-								class="rounded-full px-2 py-0.5 text-xs font-semibold"
-								:class="
-									server.running
-										? 'bg-green-500/15 text-green-400'
-										: 'bg-surface-5 text-secondary'
-								"
-							>
-								{{ formatMessage(server.running ? messages.online : messages.offline) }}
-							</span>
-						</div>
-						<p class="text-sm capitalize text-secondary">
-							{{ server.software }} · {{ server.mc_version }}
-						</p>
-					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						<button
-							v-if="!server.running"
-							class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-[var(--color-accent-contrast)] transition hover:brightness-110 disabled:opacity-50"
-							:disabled="busyId === server.id"
-							@click="startServer(server)"
-						>
-							<PlayIcon class="h-4 w-4" />
-							{{
-								formatMessage(busyId === server.id ? messages.starting : messages.start)
-							}}
-						</button>
-						<button
-							v-else
-							class="rounded-lg bg-surface-5 px-4 py-2 font-semibold text-contrast transition hover:brightness-110 disabled:opacity-50"
-							:disabled="busyId === server.id"
-							@click="stopServer(server)"
-						>
-							{{ formatMessage(messages.stop) }}
-						</button>
-						<button
-							class="rounded-lg px-3 py-2 text-secondary transition hover:bg-button-bg hover:text-red-400 disabled:opacity-50"
-							:disabled="busyId === server.id"
-							:title="formatMessage(messages.remove)"
-							@click="deleteServer(server)"
-						>
-							<TrashIcon class="h-4 w-4" />
-						</button>
-					</div>
-				</div>
-
-				<div v-if="server.running" class="mt-4 grid gap-3 md:grid-cols-2">
-					<div class="rounded-lg bg-surface p-3">
-						<div class="text-xs font-medium text-secondary">
-							{{ formatMessage(messages.address) }}
-						</div>
-						<div v-if="server.address" class="mt-1 flex items-center justify-between gap-2">
-							<code class="select-all break-all font-mono text-base text-contrast">
-								{{ server.address }}
-							</code>
-							<button
-								class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-brand transition hover:bg-button-bg"
-								:title="formatMessage(messages.copy)"
-								@click="copyAddress(server.address)"
-							>
-								<CheckIcon v-if="copied" class="h-4 w-4" />
-								<CopyIcon v-else class="h-4 w-4" />
-								{{ copied ? formatMessage(messages.copied) : '' }}
-							</button>
-						</div>
-						<div v-else-if="server.tunnel_error" class="mt-1 text-sm text-red-400">
-							{{ server.tunnel_error }}
-						</div>
-						<div v-else class="mt-1 text-sm text-secondary">
-							{{ formatMessage(messages.connecting) }}
-						</div>
-					</div>
-					<div class="rounded-lg bg-surface p-3">
-						<div class="text-xs font-medium text-secondary">
-							{{ formatMessage(messages.localAddress) }}
-						</div>
-						<code class="mt-1 block select-all font-mono text-base text-contrast">
-							localhost:{{ server.port }}
-						</code>
-					</div>
-				</div>
-
-				<div class="mt-3">
-					<button
-						class="text-sm font-medium text-brand transition hover:underline"
-						@click="toggleLogs(server)"
+				<Admonition v-if="createError" type="critical" class="shadow-none">
+					{{ createError }}
+				</Admonition>
+				<div class="flex justify-end gap-2">
+					<Button type="quiet" :disabled="creating" @click="modal?.hide()">
+						{{ formatMessage(messages.cancel) }}
+					</Button>
+					<Button
+						type="colored"
+						color="brand"
+						:disabled="creating || !name.trim() || !mcVersion"
+						:loading="creating"
+						@click="createServer"
 					>
-						{{ formatMessage(logsId === server.id ? messages.hideLogs : messages.logs) }}
-					</button>
-					<div
-						v-if="logsId === server.id"
-						class="mt-2 max-h-64 overflow-y-auto rounded-lg bg-surface p-3 font-mono text-xs text-secondary"
-					>
-						<div v-if="!logs.length">{{ formatMessage(messages.noLogs) }}</div>
-						<div v-for="(line, index) in logs" :key="index" class="whitespace-pre-wrap break-all">
-							{{ line }}
-						</div>
-					</div>
+						{{ formatMessage(creating ? messages.creating : messages.submit) }}
+					</Button>
 				</div>
 			</div>
-		</div>
+		</NewModal>
 	</div>
 </template>
+
+<style scoped>
+.select-input {
+	width: 100%;
+	height: 2.5rem;
+	border-radius: 0.75rem;
+	border: 1px solid var(--surface-5, #3a3a3a);
+	background-color: var(--surface-2, #262626);
+	color: var(--color-contrast, #fff);
+	padding: 0 0.75rem;
+	font-weight: 500;
+	outline: none;
+	transition: border-color 120ms ease;
+}
+
+.select-input:focus {
+	border-color: var(--color-brand);
+}
+
+.select-input:disabled {
+	opacity: 0.5;
+}
+</style>
