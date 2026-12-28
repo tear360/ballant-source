@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	CheckIcon,
+	ChevronDownIcon,
 	CopyIcon,
 	PlayIcon,
 	PlusIcon,
@@ -16,7 +17,9 @@ import {
 	IconButton,
 	Input,
 	NewModal,
+	TeleportOverflowMenu,
 	useVIntl,
+	type ButtonMenuOption,
 } from '@modrinth/ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -115,6 +118,28 @@ const softwareOptions = [
 ]
 
 const errorText = computed(() => cleanError(error.value))
+
+const selectedSoftwareLabel = computed(
+	() => softwareOptions.find((option) => option.value === software.value)?.label ?? '',
+)
+
+const softwareMenuOptions = computed<ButtonMenuOption[]>(() =>
+	softwareOptions.map((option) => ({
+		id: option.value,
+		label: option.label,
+		selected: software.value === option.value,
+		action: () => (software.value = option.value),
+	})),
+)
+
+const versionMenuOptions = computed<ButtonMenuOption[]>(() =>
+	versions.value.map((version) => ({
+		id: `version-${version}`,
+		label: version,
+		selected: mcVersion.value === version,
+		action: () => (mcVersion.value = version),
+	})),
+)
 
 async function refresh() {
 	try {
@@ -397,29 +422,39 @@ onUnmounted(() => {
 					/>
 				</label>
 				<div class="grid gap-4 sm:grid-cols-2">
-					<label class="flex flex-col gap-1.5">
+					<div class="flex flex-col gap-1.5">
 						<span class="font-semibold text-contrast">{{ formatMessage(messages.software) }}</span>
-						<select v-model="software" class="select-input">
-							<option v-for="option in softwareOptions" :key="option.value" :value="option.value">
-								{{ option.label }}
-							</option>
-						</select>
-					</label>
-					<label class="flex flex-col gap-1.5">
-						<span class="font-semibold text-contrast">{{ formatMessage(messages.version) }}</span>
-						<select
-							v-model="mcVersion"
-							class="select-input"
-							:disabled="versionsLoading || !versions.length"
+						<TeleportOverflowMenu
+							:label="formatMessage(messages.software)"
+							:options="softwareMenuOptions"
+							:icon-only="false"
+							type="quiet"
+							placement="bottom"
+							match-trigger-width
+							class="!h-auto w-full !justify-between gap-2 rounded-xl !border border-surface-5 !bg-button-bg !px-3 !py-2 text-left font-normal shadow-none"
 						>
-							<option v-if="versionsLoading" value="">
-								{{ formatMessage(messages.versionsLoading) }}
-							</option>
-							<option v-for="version in versions" :key="version" :value="version">
-								{{ version }}
-							</option>
-						</select>
-					</label>
+							<span class="truncate text-contrast">{{ selectedSoftwareLabel }}</span>
+							<ChevronDownIcon class="size-4 shrink-0 text-secondary" aria-hidden="true" />
+						</TeleportOverflowMenu>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						<span class="font-semibold text-contrast">{{ formatMessage(messages.version) }}</span>
+						<TeleportOverflowMenu
+							:label="formatMessage(messages.version)"
+							:options="versionMenuOptions"
+							:icon-only="false"
+							type="quiet"
+							placement="bottom"
+							match-trigger-width
+							:disabled="versionsLoading || !versions.length"
+							class="!h-auto w-full !justify-between gap-2 rounded-xl !border border-surface-5 !bg-button-bg !px-3 !py-2 text-left font-normal shadow-none"
+						>
+							<span class="truncate text-contrast" :class="{ 'text-secondary': !mcVersion }">
+								{{ versionsLoading ? formatMessage(messages.versionsLoading) : mcVersion }}
+							</span>
+							<ChevronDownIcon class="size-4 shrink-0 text-secondary" aria-hidden="true" />
+						</TeleportOverflowMenu>
+					</div>
 				</div>
 				<Admonition v-if="createError" type="critical" class="shadow-none">
 					{{ createError }}
@@ -442,26 +477,3 @@ onUnmounted(() => {
 		</NewModal>
 	</div>
 </template>
-
-<style scoped>
-.select-input {
-	width: 100%;
-	height: 2.5rem;
-	border-radius: 0.75rem;
-	border: 1px solid var(--surface-5, #3a3a3a);
-	background-color: var(--surface-2, #262626);
-	color: var(--color-contrast, #fff);
-	padding: 0 0.75rem;
-	font-weight: 500;
-	outline: none;
-	transition: border-color 120ms ease;
-}
-
-.select-input:focus {
-	border-color: var(--color-brand);
-}
-
-.select-input:disabled {
-	opacity: 0.5;
-}
-</style>
