@@ -34,6 +34,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { useAppSettingsPatch } from '@/features/settings/use-app-settings-patch'
 import { get_project, get_search_results_v3, get_version_many } from '@/helpers/cache.js'
+import { hostingInstallProject, hostingList } from '@/helpers/hosting'
+import type { HostingServer } from '@/helpers/hosting'
 import { injectContentInstall } from '@/providers/content-install'
 import { injectServerInstall } from '@/providers/server-install'
 
@@ -60,6 +62,15 @@ const messages = defineMessages({
 	addToAnInstance: {
 		id: 'app.browse.add-to-an-instance',
 		defaultMessage: 'Add to an instance',
+	},
+	addToHosting: {
+		id: 'app.browse.add-to-hosting',
+		defaultMessage: 'Ajouter à un serveur',
+	},
+	noCompatibleHostingServer: {
+		id: 'app.browse.no-compatible-hosting-server',
+		defaultMessage:
+			'Aucun serveur Ballant compatible. Les mods demandent Fabric ou Forge; les plugins demandent Paper, Purpur ou Spigot.',
 	},
 	environmentProvidedByServer: {
 		id: 'search.filter.locked.server-environment.title',
@@ -151,9 +162,11 @@ function prefetchInstallProjectVersions(projectId: string) {
 export function useAppBrowseManager({
 	tags,
 	targets,
+	chooseHostingServer,
 }: {
 	tags: Readonly<Ref<BrowseTags>>
 	targets: AppBrowseTargets
+	chooseHostingServer: (servers: HostingServer[]) => Promise<HostingServer | null>
 }) {
 	const { formatMessage } = useVIntl()
 	const { handleError } = injectNotificationManager()
@@ -263,6 +276,7 @@ export function useAppBrowseManager({
 		return [
 			tab(formatMessage(messages.modpacksProjectType), 'modpack', !current),
 			tab(formatMessage(messages.modsProjectType), 'mod', !current || current.loader !== 'vanilla'),
+			tab(formatMessage(messages.pluginsProjectType), 'plugin', !current),
 			tab(formatMessage(messages.resourcePacksProjectType), 'resourcepack'),
 			tab(formatMessage(messages.dataPacksProjectType), 'datapack', supportsDataPacks),
 			tab(formatMessage(messages.shadersProjectType), 'shader'),
@@ -446,6 +460,43 @@ export function useAppBrowseManager({
 		}
 	}
 
+	async function installToHostingServer(hit: BrowseHit, type: string) {
+		setInstanceInstalling(hit.project_id, true)
+		try {
+			const versions = await getInstallProjectVersions(hit.project_id)
+			const loadersBySoftware: Record<string, string[]> = {
+				fabric: ['fabric'],
+				forge: ['forge'],
+				paper: ['paper'],
+				purpur: ['purpur', 'paper'],
+				spigot: ['spigot', 'bukkit'],
+			}
+			const servers = (await hostingList()).filter((item) => {
+				if (type === 'mod' && !['fabric', 'forge'].includes(item.software)) return false
+				if (type === 'plugin' && !['paper', 'purpur', 'spigot'].includes(item.software)) {
+					return false
+				}
+				const loaders = loadersBySoftware[item.software] ?? []
+				return versions.some(
+					(version) =>
+						version.game_versions.includes(item.mc_version) &&
+						version.loaders.some((loader) => loaders.includes(loader)),
+				)
+			})
+			if (!servers.length) {
+				handleError(new Error(formatMessage(messages.noCompatibleHostingServer)))
+				return
+			}
+			const target = await chooseHostingServer(servers)
+			if (!target) return
+			await hostingInstallProject(target.id, hit.project_id, type as 'mod' | 'plugin')
+		} catch (error) {
+			handleError(error)
+		} finally {
+			setInstanceInstalling(hit.project_id, false)
+		}
+	}
+
 	function isInstalled(hit: BrowseHit) {
 		return (
 			instanceTarget.installedIds.value.has(hit.project_id) ||
@@ -473,12 +524,17 @@ export function useAppBrowseManager({
 		run: (hit) => {
 			const type = projectType.value
 			if (installsToServer(type)) return serverInstall.install(hit, serverInstallRequest(type))
+			if (!instance.value && (type === 'mod' || type === 'plugin')) {
+				return installToHostingServer(hit, type)
+			}
 			return installToInstance(hit, type)
 		},
 		idleLabel: (hit) =>
 			isServerContext.value || instance.value || hit.project_types?.includes('modpack')
 				? formatMessage(commonMessages.installButton)
-				: formatMessage(messages.addToAnInstance),
+				: projectType.value === 'mod' || projectType.value === 'plugin'
+					? formatMessage(messages.addToHosting)
+					: formatMessage(messages.addToAnInstance),
 		chooseVersion: {
 			available: () => {
 				const type = projectType.value

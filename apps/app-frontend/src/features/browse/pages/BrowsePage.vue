@@ -17,8 +17,10 @@ import { ref } from 'vue'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import InstanceHeaderBadges from '@/features/instances/InstanceHeaderBadges.vue'
 import InstanceMetadataItems from '@/features/instances/InstanceMetadataItems.vue'
+import type { HostingServer } from '@/helpers/hosting'
 import { get_loader_versions as getLoaderManifest } from '@/helpers/metadata'
 
+import HostingServerPicker from '../HostingServerPicker.vue'
 import StickyBrowseHeader from '../StickyBrowseHeader.vue'
 import { useAppBrowseManager, useBrowseTags } from '../use-app-browse-manager'
 import { useAppBrowseTargets } from '../use-app-browse-targets'
@@ -34,6 +36,7 @@ const { formatMessage } = useVIntl()
 const appSettings = useAppSettings()
 
 const setupModal = ref<ServerSetupModalHandle | null>(null)
+const hostingServerPicker = ref<InstanceType<typeof HostingServerPicker> | null>(null)
 const browseTags = useBrowseTags()
 const targets = useAppBrowseTargets({ setupModal })
 const { active, server, target } = targets
@@ -42,7 +45,12 @@ const { serverInstall } = server
 
 await Promise.all([browseTags.ready(), targets.ready()])
 
-const { contextMenuRef } = useAppBrowseManager({ tags: browseTags.tags, targets })
+const { contextMenuRef } = useAppBrowseManager({
+	tags: browseTags.tags,
+	targets,
+	chooseHostingServer: (servers: HostingServer[]) =>
+		hostingServerPicker.value?.show(servers) ?? Promise.resolve(null),
+})
 </script>
 
 <template>
@@ -91,5 +99,6 @@ const { contextMenuRef } = useAppBrowseManager({ tags: browseTags.tags, targets 
 			v-if="server.isServerContext.value"
 			:server-install="serverInstall"
 		/>
+		<HostingServerPicker ref="hostingServerPicker" />
 	</div>
 </template>

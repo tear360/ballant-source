@@ -66,6 +66,7 @@ const messages = defineMessages({
 	loading: { id: 'hosting.server.loading', defaultMessage: 'Chargement du serveur...' },
 	notFound: { id: 'hosting.server.not-found', defaultMessage: 'Serveur introuvable.' },
 	start: { id: 'hosting.local.start', defaultMessage: 'Démarrer' },
+	restart: { id: 'hosting.local.restart', defaultMessage: 'Redémarrer' },
 	starting: { id: 'hosting.local.starting', defaultMessage: 'Démarrage...' },
 	stop: { id: 'hosting.local.stop', defaultMessage: 'Arrêter' },
 	remove: { id: 'hosting.local.remove', defaultMessage: 'Supprimer' },
@@ -141,7 +142,7 @@ const messages = defineMessages({
 	contentNone: {
 		id: 'hosting.content.none',
 		defaultMessage:
-			'Vanilla n’accepte pas de mods ni de plugins. Choisis Fabric pour les mods, ou Paper/Purpur pour les plugins.',
+			'Vanilla n’accepte pas de mods ni de plugins. Choisis Fabric ou Forge pour les mods, ou Paper, Purpur ou Spigot pour les plugins.',
 	},
 	contentAdd: { id: 'hosting.content.add', defaultMessage: 'Ajouter un fichier .jar' },
 	contentEmpty: {
@@ -213,6 +214,20 @@ async function togglePower() {
 	}
 }
 
+async function restartServer() {
+	if (!server.value?.running || busy.value) return
+	error.value = ''
+	busy.value = true
+	try {
+		await hostingStop(server.value.id)
+		server.value = await hostingStart(server.value.id)
+	} catch (e) {
+		error.value = cleanError(e)
+	} finally {
+		busy.value = false
+	}
+}
+
 async function deleteServer() {
 	if (!server.value) return
 	if (!confirmDelete.value) {
@@ -253,7 +268,10 @@ async function loadLogs() {
 	if (!serverId.value) return
 	try {
 		const next = await hostingLogs(serverId.value)
-		if (next.length !== logs.value.length || next[next.length - 1] !== logs.value[logs.value.length - 1]) {
+		if (
+			next.length !== logs.value.length ||
+			next[next.length - 1] !== logs.value[logs.value.length - 1]
+		) {
 			logs.value = next
 			await nextTick()
 			if (logBox.value) logBox.value.scrollTop = logBox.value.scrollHeight
@@ -548,12 +566,14 @@ onUnmounted(() => {
 						<StopCircleIcon v-else />
 						{{ formatMessage(messages.stop) }}
 					</Button>
+					<Button v-if="server.running" type="base" :disabled="busy" @click="restartServer">
+						<RefreshCwIcon />
+						{{ formatMessage(messages.restart) }}
+					</Button>
 					<IconButton
 						type="quiet"
 						color="red"
-						:label="
-							formatMessage(confirmDelete ? messages.removeConfirm : messages.remove)
-						"
+						:label="formatMessage(confirmDelete ? messages.removeConfirm : messages.remove)"
 						:disabled="busy"
 						@click="deleteServer"
 					>
@@ -584,7 +604,10 @@ onUnmounted(() => {
 					<div v-else-if="server.tunnel_error" class="mt-2 text-sm text-red">
 						{{ server.tunnel_error }}
 					</div>
-					<div v-else-if="server.running" class="mt-2 flex items-center gap-2 text-sm text-secondary">
+					<div
+						v-else-if="server.running"
+						class="mt-2 flex items-center gap-2 text-sm text-secondary"
+					>
 						<SpinnerIcon class="size-4 animate-spin" />
 						{{ formatMessage(messages.connecting) }}
 					</div>
@@ -651,11 +674,7 @@ onUnmounted(() => {
 						<button
 							type="button"
 							class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
-							@click="
-								relPath = '';
-								editingFile = null;
-								loadFiles()
-							"
+							@click="(relPath = ''), (editingFile = null), loadFiles()"
 						>
 							{{ formatMessage(messages.filesRoot) }}
 						</button>
@@ -680,10 +699,7 @@ onUnmounted(() => {
 						<FolderIcon class="size-4" />
 						{{ formatMessage(messages.filesUp) }}
 					</button>
-					<div
-						v-if="!entries.length"
-						class="p-6 text-center text-sm text-secondary"
-					>
+					<div v-if="!entries.length" class="p-6 text-center text-sm text-secondary">
 						{{ formatMessage(messages.filesEmpty) }}
 					</div>
 					<div
@@ -770,7 +786,9 @@ onUnmounted(() => {
 					<div class="mb-3 flex items-center gap-2 text-sm font-bold text-contrast">
 						<UsersIcon class="size-4 text-brand" />
 						{{ formatMessage(messages.playersOnline) }}
-						<span class="rounded-full bg-surface-4 px-2 py-0.5 text-xs font-semibold text-secondary">
+						<span
+							class="rounded-full bg-surface-4 px-2 py-0.5 text-xs font-semibold text-secondary"
+						>
 							{{ players.online.length }}
 						</span>
 					</div>
@@ -778,18 +796,36 @@ onUnmounted(() => {
 						{{ formatMessage(messages.playersNone) }}
 					</div>
 					<div v-for="name in players.online" :key="name" class="flex items-center gap-2 py-1.5">
-						<span class="flex size-7 items-center justify-center rounded-full bg-button-bg text-xs font-bold text-contrast">
+						<span
+							class="flex size-7 items-center justify-center rounded-full bg-button-bg text-xs font-bold text-contrast"
+						>
 							{{ name.slice(0, 1).toUpperCase() }}
 						</span>
 						<span class="font-medium text-contrast">{{ name }}</span>
 						<div class="ml-auto flex items-center gap-2">
-							<Button type="outlined" size="sm" :disabled="!server.running" @click="runPlayerCommand(`op ${name}`)">
+							<Button
+								type="outlined"
+								size="sm"
+								:disabled="!server.running"
+								@click="runPlayerCommand(`op ${name}`)"
+							>
 								{{ formatMessage(messages.playersOp) }}
 							</Button>
-							<Button type="outlined" size="sm" :disabled="!server.running" @click="runPlayerCommand(`deop ${name}`)">
+							<Button
+								type="outlined"
+								size="sm"
+								:disabled="!server.running"
+								@click="runPlayerCommand(`deop ${name}`)"
+							>
 								{{ formatMessage(messages.playersDeop) }}
 							</Button>
-							<Button type="outlined" color="red" size="sm" :disabled="!server.running" @click="runPlayerCommand(`kick ${name}`)">
+							<Button
+								type="outlined"
+								color="red"
+								size="sm"
+								:disabled="!server.running"
+								@click="runPlayerCommand(`kick ${name}`)"
+							>
 								{{ formatMessage(messages.playersKick) }}
 							</Button>
 						</div>
@@ -895,7 +931,12 @@ onUnmounted(() => {
 								class="flex items-center justify-between gap-2 py-1"
 							>
 								<span class="truncate text-sm font-medium text-contrast">{{ player.name }}</span>
-								<Button type="quiet" size="xs" :disabled="!server.running" @click="runPlayerCommand(`pardon ${player.name}`)">
+								<Button
+									type="quiet"
+									size="xs"
+									:disabled="!server.running"
+									@click="runPlayerCommand(`pardon ${player.name}`)"
+								>
 									{{ formatMessage(messages.playersPardon) }}
 								</Button>
 							</div>
@@ -906,7 +947,10 @@ onUnmounted(() => {
 
 			<!-- Mods / Plugins -->
 			<div v-else class="flex flex-col gap-3">
-				<div v-if="!content.kind" class="rounded-2xl border border-surface-4 bg-bg-raised p-6 shadow-card">
+				<div
+					v-if="!content.kind"
+					class="rounded-2xl border border-surface-4 bg-bg-raised p-6 shadow-card"
+				>
 					<Admonition type="info" class="shadow-none">
 						{{ formatMessage(messages.contentNone) }}
 					</Admonition>
@@ -919,12 +963,7 @@ onUnmounted(() => {
 								{{ formatMessage(messages.contentHint) }}
 							</p>
 						</div>
-						<Button
-							type="colored"
-							color="brand"
-							:loading="contentBusy"
-							@click="addContent"
-						>
+						<Button type="colored" color="brand" :loading="contentBusy" @click="addContent">
 							<UploadIcon />
 							{{ formatMessage(messages.contentAdd) }}
 						</Button>

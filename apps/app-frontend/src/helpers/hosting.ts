@@ -112,6 +112,14 @@ export async function hostingAddContent(id: string, sourcePath: string): Promise
 	await invoke('plugin:hosting|hosting_add_content', { id, sourcePath })
 }
 
+export async function hostingInstallProject(
+	id: string,
+	projectId: string,
+	contentType: 'mod' | 'plugin',
+): Promise<void> {
+	await invoke('plugin:hosting|hosting_install_project', { id, projectId, contentType })
+}
+
 export function formatFileSize(bytes: number): string {
 	if (bytes < 1024) return `${bytes} o`
 	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`

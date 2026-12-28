@@ -13,11 +13,13 @@ use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 
 const USER_AGENT: &str = "Ballant/1.0.0 (https://github.com/tear360/ballant)";
-const BORE_URL: &str =
-    "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-pc-windows-msvc.zip";
 const MAX_LOG_LINES: usize = 500;
 const FABRIC_INSTALLER_META: &str =
     "https://maven.fabricmc.net/net/fabricmc/fabric-installer/maven-metadata.xml";
+const FORGE_PROMOTIONS: &str =
+    "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
+const SPIGOT_BUILDTOOLS: &str =
+    "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar";
 const MAX_EDIT_FILE_SIZE: u64 = 1_000_000;
 
 pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
@@ -39,6 +41,7 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_delete_path,
             hosting_content,
             hosting_add_content,
+            hosting_install_project,
         ])
         .on_event(|_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
@@ -338,65 +341,60 @@ where
     });
 }
 
-async fn ensure_bore(root: &Path) -> anyhow::Result<PathBuf> {
-    let path = root.join("bore.exe");
-    if path.exists() {
-        return Ok(path);
+fn ssh_program() -> PathBuf {
+    let bundled = PathBuf::from(r"C:\Windows\System32\OpenSSH\ssh.exe");
+    if bundled.exists() {
+        bundled
+    } else {
+        PathBuf::from("ssh")
     }
-    let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
-    let bytes = client
-        .get(BORE_URL)
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-        .context("archive bore illisible")?;
-    for i in 0..archive.len() {
-        let mut file = archive.by_index(i)?;
-        let name = file.name()?.to_string();
-        if name == "bore.exe" || name.ends_with("/bore.exe") {
-            let mut out = Vec::new();
-            std::io::copy(&mut file, &mut out)?;
-            tokio::fs::write(&path, out).await?;
-            return Ok(path);
-        }
+}
+
+fn parse_tunnel_address(line: &str, address: &mut Option<String>) {
+    let Some(index) = line.find("tcp://") else { return };
+    let rest = line[index + "tcp://".len()..].trim();
+    let addr = rest.split_whitespace().next().unwrap_or("").trim_end_matches('/');
+    if !addr.is_empty() {
+        *address = Some(addr.to_string());
     }
-    Err(anyhow!("bore.exe introuvable dans l'archive"))
 }
 
 async fn start_tunnel(
-    bore_path: PathBuf,
     port: u16,
     address: Arc<Mutex<Option<String>>>,
     tunnel_error: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<Child> {
-    let mut command = Command::new(&bore_path);
+    let mut command = Command::new(ssh_program());
     command
-        .arg("local")
-        .arg(port.to_string())
-        .arg("--to")
-        .arg("bore.pub")
+        .arg("-o")
+        .arg("StrictHostKeyChecking=no")
+        .arg("-o")
+        .arg("UserKnownHostsFile=NUL")
+        .arg("-o")
+        .arg("ServerAliveInterval=30")
+        .arg("-o")
+        .arg("ServerAliveCountMax=3")
+        .arg("-o")
+        .arg("ExitOnForwardFailure=yes")
+        .arg("-o")
+        .arg("LogLevel=ERROR")
+        .arg("-p")
+        .arg("443")
+        .arg(format!("-R0:localhost:{port}"))
+        .arg("tcp@a.pinggy.io")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
     command.creation_flags(0x08000000);
-    let mut child = command.spawn().context("impossible de lancer bore")?;
+    let mut child = command.spawn().context("impossible de lancer SSH")?;
 
     if let Some(stdout) = child.stdout.take() {
         let address = address.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                if let Some(index) = line.find("listening at ") {
-                    let rest = line[index + "listening at ".len()..].trim();
-                    let addr = rest.split_whitespace().next().unwrap_or("").to_string();
-                    if !addr.is_empty() {
-                        *address.lock().await = Some(addr);
-                    }
-                }
+                parse_tunnel_address(&line, &mut *address.lock().await);
             }
         });
     }
@@ -406,17 +404,9 @@ async fn start_tunnel(
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                if line.contains("listening at ") {
-                    if let Some(index) = line.find("listening at ") {
-                        let rest = line[index + "listening at ".len()..].trim();
-                        let addr = rest.split_whitespace().next().unwrap_or("").to_string();
-                        if !addr.is_empty() {
-                            *address.lock().await = Some(addr);
-                        }
-                    }
-                } else if line.to_lowercase().contains("error")
-                    || line.to_lowercase().contains("failed")
-                {
+                parse_tunnel_address(&line, &mut *address.lock().await);
+                let lower = line.to_lowercase();
+                if lower.contains("error") || lower.contains("denied") || lower.contains("failed") {
                     *tunnel_error.lock().await = Some(line.trim().to_string());
                 }
             }
@@ -500,10 +490,159 @@ fn safe_rel_path(rel: &str) -> anyhow::Result<PathBuf> {
 
 fn content_kind(software: &str) -> Option<&'static str> {
     match software {
-        "fabric" => Some("mods"),
-        "paper" | "purpur" => Some("plugins"),
+        "fabric" | "forge" => Some("mods"),
+        "paper" | "purpur" | "spigot" => Some("plugins"),
         _ => None,
     }
+}
+
+async fn install_forge_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+    let promotions = get_json(FORGE_PROMOTIONS).await?;
+    let recommended = format!("{mc_version}-recommended");
+    let latest = format!("{mc_version}-latest");
+    let forge_version = promotions["promos"]
+        .as_object()
+        .and_then(|items| {
+            items
+                .get(&recommended)
+                .and_then(Value::as_str)
+                .or_else(|| items.get(&latest).and_then(Value::as_str))
+        })
+        .ok_or_else(|| anyhow!("Aucune version Forge disponible pour {mc_version}"))?;
+    let version = format!("{mc_version}-{forge_version}");
+    let installer = root.join(format!("forge-{version}-installer.jar"));
+    let url = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar"
+    );
+    download_to(&url, &installer).await?;
+    let java = resolve_java(java_major_for(mc_version)).await?;
+    let output = Command::new(java)
+        .arg("-jar")
+        .arg(&installer)
+        .arg("--installServer")
+        .current_dir(dir)
+        .output()
+        .await
+        .context("impossible de lancer l'installeur Forge")?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr);
+        return Err(anyhow!("Installation Forge échouée : {}", detail.trim()));
+    }
+    let forge_lib = dir.join("libraries/net/minecraftforge/forge");
+    if !forge_lib.exists() {
+        return Err(anyhow!("Forge n'a pas créé ses fichiers de lancement"));
+    }
+    Ok(())
+}
+
+async fn install_spigot_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+    let git = find_git_executable()
+        .ok_or_else(|| anyhow!("Spigot BuildTools requiert Git for Windows"))?;
+    let git_dir = git
+        .parent()
+        .ok_or_else(|| anyhow!("Dossier Git introuvable"))?;
+    let inherited_path = std::env::var_os("PATH").unwrap_or_default();
+    let build_path = std::env::join_paths(
+        std::iter::once(git_dir.to_path_buf()).chain(std::env::split_paths(&inherited_path)),
+    )?;
+    let build_tools = root.join("BuildTools.jar");
+    if !build_tools.exists() {
+        download_to(SPIGOT_BUILDTOOLS, &build_tools).await?;
+    }
+    let java = resolve_java(21).await?;
+    let status = Command::new(java)
+        .arg("-jar")
+        .arg(&build_tools)
+        .arg("--rev")
+        .arg(mc_version)
+        .arg("--compile")
+        .arg("SPIGOT")
+        .env("PATH", build_path)
+        .current_dir(dir)
+        .output()
+        .await
+        .context("impossible de lancer Spigot BuildTools")?;
+    if !status.status.success() {
+        let stderr = String::from_utf8_lossy(&status.stderr);
+        let stdout = String::from_utf8_lossy(&status.stdout);
+        let detail = stderr
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .or_else(|| stdout.lines().rev().find(|line| !line.trim().is_empty()))
+            .unwrap_or("cause inconnue");
+        return Err(anyhow!("Construction Spigot échouée : {detail}"));
+    }
+    let built_jar = dir.join(format!("spigot-{mc_version}.jar"));
+    if !built_jar.exists() {
+        return Err(anyhow!("BuildTools n'a pas créé le serveur Spigot attendu"));
+    }
+    tokio::fs::rename(built_jar, dir.join("server.jar")).await?;
+    Ok(())
+}
+
+fn find_git_executable() -> Option<PathBuf> {
+    let executable = if cfg!(windows) { "git.exe" } else { "git" };
+    if let Some(path) = std::env::var_os("PATH") {
+        for directory in std::env::split_paths(&path) {
+            let candidate = directory.join(executable);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    for variable in ["ProgramFiles", "LOCALAPPDATA"] {
+        if let Some(base) = std::env::var_os(variable) {
+            let base = PathBuf::from(base);
+            let candidate = if variable == "LOCALAPPDATA" {
+                base.join("Programs/Git/cmd").join(executable)
+            } else {
+                base.join("Git/cmd").join(executable)
+            };
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+async fn forge_launch_args(dir: &Path) -> anyhow::Result<Vec<String>> {
+    let forge_root = dir.join("libraries/net/minecraftforge/forge");
+    let mut entries = tokio::fs::read_dir(&forge_root).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        // Forge's server installer can emit unix_args.txt on all platforms;
+        // some releases also include win_args.txt. Either argument file works
+        // with Java on Windows, so prefer the platform-specific one when present.
+        let version_dir = entry.path();
+        let args_file = ["win_args.txt", "unix_args.txt"]
+            .into_iter()
+            .map(|name| version_dir.join(name))
+            .find(|path| path.is_file());
+        if let Some(args_file) = args_file {
+            let relative = args_file.strip_prefix(dir)?;
+            if !dir.join("user_jvm_args.txt").exists() {
+                tokio::fs::write(dir.join("user_jvm_args.txt"), "\n").await?;
+            }
+            return Ok(vec![
+                "@user_jvm_args.txt".to_string(),
+                format!("@{}", relative.to_string_lossy().replace('\\', "/")),
+                "nogui".to_string(),
+            ]);
+        }
+    }
+
+    let mut files = tokio::fs::read_dir(dir).await?;
+    while let Some(entry) = files.next_entry().await? {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if entry.file_type().await?.is_file()
+            && name.starts_with("forge-")
+            && name.ends_with(".jar")
+        {
+            return Ok(vec!["-jar".into(), name, "nogui".into()]);
+        }
+    }
+    Err(anyhow!("Fichiers de lancement Forge introuvables"))
 }
 
 async fn read_player_list(path: &Path) -> Vec<PlayerEntry> {
@@ -594,6 +733,54 @@ pub async fn hosting_versions(software: String) -> Result<Vec<String>> {
             out.truncate(60);
             out
         }
+        "forge" => {
+            let manifest =
+                get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                    .await?;
+            let promotions = get_json(FORGE_PROMOTIONS).await?;
+            let promoted: Vec<String> = promotions["promos"]
+                .as_object()
+                .map(|items| {
+                    items
+                        .keys()
+                        .filter_map(|key| {
+                            key.strip_suffix("-recommended")
+                                .or_else(|| key.strip_suffix("-latest"))
+                        })
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            manifest["versions"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter(|item| item["type"].as_str() == Some("release"))
+                        .filter_map(|item| item["id"].as_str())
+                        .filter(|version| {
+                            promoted.iter().any(|supported| supported.as_str() == *version)
+                        })
+                        .take(50)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+        "spigot" => {
+            let manifest =
+                get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                    .await?;
+            manifest["versions"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter(|item| item["type"].as_str() == Some("release"))
+                        .filter_map(|item| item["id"].as_str().map(str::to_string))
+                        .take(25)
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
         "fabric" => {
             let list = get_json("https://meta.fabricmc.net/v2/versions/game").await?;
             list.as_array()
@@ -628,13 +815,16 @@ pub async fn hosting_create(
     tokio::fs::create_dir_all(&dir).await?;
 
     let result: anyhow::Result<LocalServer> = async {
-        if software == "fabric" {
-            install_fabric_server(&root, &dir, &mc_version).await?;
-        } else {
-            let jar_url = resolve_jar_url(&software, &mc_version).await?;
-            download_to(&jar_url, &dir.join("server.jar"))
-                .await
-                .context("téléchargement du serveur échoué")?;
+        match software.as_str() {
+            "fabric" => install_fabric_server(&root, &dir, &mc_version).await?,
+            "forge" => install_forge_server(&root, &dir, &mc_version).await?,
+            "spigot" => install_spigot_server(&root, &dir, &mc_version).await?,
+            _ => {
+                let jar_url = resolve_jar_url(&software, &mc_version).await?;
+                download_to(&jar_url, &dir.join("server.jar"))
+                    .await
+                    .context("téléchargement du serveur échoué")?;
+            }
         }
         tokio::fs::write(dir.join("eula.txt"), "eula=true\n").await?;
         let port = free_port();
@@ -700,17 +890,21 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         entry.clone()
     };
 
-    let jar_name = if server.software == "fabric" {
-        "fabric-server-launch.jar"
-    } else {
-        "server.jar"
-    };
     let mut command = Command::new(&java);
+    command.arg("-Xmx2G");
+    if server.software == "forge" {
+        for arg in forge_launch_args(&dir).await? {
+            command.arg(arg);
+        }
+    } else {
+        let jar_name = if server.software == "fabric" {
+            "fabric-server-launch.jar"
+        } else {
+            "server.jar"
+        };
+        command.arg("-jar").arg(jar_name).arg("nogui");
+    }
     command
-        .arg("-Xmx2G")
-        .arg("-jar")
-        .arg(jar_name)
-        .arg("nogui")
         .current_dir(&dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -728,28 +922,12 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         spawn_log_reader(stderr, logs.clone(), online.clone());
     }
 
-    let root = root_dir().await?;
     let address = Arc::new(Mutex::new(None::<String>));
     let tunnel_error = Arc::new(Mutex::new(None::<String>));
-    let tunnel = match ensure_bore(&root).await {
-        Ok(bore_path) => match start_tunnel(
-            bore_path,
-            server.port,
-            address.clone(),
-            tunnel_error.clone(),
-        )
-        .await
-        {
-            Ok(tunnel) => Some(tunnel),
-            Err(error) => {
-                *tunnel_error.lock().await = Some(error.to_string());
-                None
-            }
-        },
+    let tunnel = match start_tunnel(server.port, address.clone(), tunnel_error.clone()).await {
+        Ok(tunnel) => Some(tunnel),
         Err(error) => {
-            *tunnel_error.lock().await = Some(format!(
-                "Impossible de télécharger le tunnel : {error}"
-            ));
+            *tunnel_error.lock().await = Some(error.to_string());
             None
         }
     };
@@ -997,5 +1175,99 @@ pub async fn hosting_add_content(id: String, source_path: String) -> Result<()> 
     tokio::fs::copy(&source, content_dir.join(&file_name))
         .await
         .context("copie du fichier échouée")?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_install_project(
+    id: String,
+    project_id: String,
+    content_type: String,
+) -> Result<()> {
+    if project_id.is_empty()
+        || !project_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+    {
+        return Err(anyhow!("Identifiant de projet Modrinth invalide").into());
+    }
+    let (dir, server) = find_server(&id).await?;
+    let compatible = match content_type.as_str() {
+        "mod" => matches!(server.software.as_str(), "fabric" | "forge"),
+        "plugin" => matches!(server.software.as_str(), "paper" | "purpur" | "spigot"),
+        _ => false,
+    };
+    if !compatible {
+        return Err(anyhow!("Type de contenu incompatible avec ce serveur").into());
+    }
+    let kind = content_kind(&server.software)
+        .ok_or_else(|| anyhow!("Ce logiciel n'accepte pas de mods ni de plugins"))?;
+    let loaders: &[&str] = match server.software.as_str() {
+        "fabric" => &["fabric"],
+        "forge" => &["forge"],
+        "paper" => &["paper"],
+        "purpur" => &["purpur", "paper"],
+        "spigot" => &["spigot", "bukkit"],
+        _ => return Err(anyhow!("Logiciel de serveur incompatible").into()),
+    };
+    let loaders = serde_json::to_string(loaders)?;
+    let game_versions = serde_json::to_string(&[server.mc_version])?;
+    let url = reqwest::Url::parse(&format!(
+        "https://api.modrinth.com/v2/project/{}/version",
+        project_id
+    ))?;
+    let mut url = url;
+    url.query_pairs_mut()
+        .append_pair("loaders", &loaders)
+        .append_pair("game_versions", &game_versions);
+    let versions = get_json(url.as_str()).await?;
+    let version = versions
+        .as_array()
+        .and_then(|items| items.first())
+        .ok_or_else(|| anyhow!("Aucune version compatible avec ce serveur"))?;
+    let file = version["files"]
+        .as_array()
+        .and_then(|files| {
+            files
+                .iter()
+                .find(|f| {
+                    f["primary"].as_bool() == Some(true)
+                        && f["filename"]
+                            .as_str()
+                            .is_some_and(|name| name.to_lowercase().ends_with(".jar"))
+                })
+                .or_else(|| {
+                    files.iter().find(|f| {
+                        f["filename"]
+                            .as_str()
+                            .is_some_and(|name| name.to_lowercase().ends_with(".jar"))
+                    })
+                })
+        })
+        .ok_or_else(|| anyhow!("Cette version ne contient aucun fichier"))?;
+    let file_name = file["filename"]
+        .as_str()
+        .filter(|name| name.to_lowercase().ends_with(".jar"))
+        .ok_or_else(|| anyhow!("Cette version ne contient pas de fichier .jar"))?;
+    let download_url = file["url"]
+        .as_str()
+        .ok_or_else(|| anyhow!("URL de téléchargement absente"))?;
+    let download_url = reqwest::Url::parse(download_url)?;
+    let download_host = download_url.host_str().unwrap_or_default();
+    if download_url.scheme() != "https"
+        || !(download_host == "modrinth.com" || download_host.ends_with(".modrinth.com"))
+    {
+        return Err(anyhow!("URL de téléchargement non sécurisée").into());
+    }
+    if Path::new(file_name)
+        .file_name()
+        .and_then(|name| name.to_str())
+        != Some(file_name)
+    {
+        return Err(anyhow!("Nom de fichier Modrinth invalide").into());
+    }
+    let target_dir = dir.join(kind);
+    tokio::fs::create_dir_all(&target_dir).await?;
+    download_to(download_url.as_str(), &target_dir.join(file_name)).await?;
     Ok(())
 }

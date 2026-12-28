@@ -493,6 +493,7 @@ fn main() {
                         "hosting_delete_path",
                         "hosting_content",
                         "hosting_add_content",
+                        "hosting_install_project",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

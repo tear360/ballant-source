@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { DownloadIcon, FolderOpenIcon, LoaderCircleIcon, TrashIcon } from '@modrinth/assets'
-import {
-	Button,
-	defineMessages,
-	injectNotificationManager,
-	Toggle,
-	useVIntl,
-} from '@modrinth/ui'
+import { Button, defineMessages, injectNotificationManager, Toggle, useVIntl } from '@modrinth/ui'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 
@@ -25,6 +19,7 @@ const debugInfoExports = injectDebugInfoExports()
 const exportingDebugInfo = computed(() => debugInfoExports.isExporting())
 const queryClient = useQueryClient()
 const clearCacheConfirmModal = ref<InstanceType<typeof ConfirmModalWrapper> | null>(null)
+const discordRpcEnabled = ref((await get()).discord_rpc)
 
 const copyDetailsMutation = useMutation({
 	networkMode: 'always',
@@ -94,7 +89,27 @@ const messages = defineMessages({
 		defaultMessage:
 			'Show the Inspect details action while an install is queued or running. It is always available for failed or interrupted installs.',
 	},
+	discordRpcTitle: {
+		id: 'app.settings.system.discord-rich-presence.title',
+		defaultMessage: 'Présence enrichie Discord',
+	},
+	discordRpcDescription: {
+		id: 'app.settings.system.discord-rich-presence.description',
+		defaultMessage:
+			'Afficher Ballant comme activité Discord. Le changement est appliqué immédiatement.',
+	},
 })
+
+async function updateDiscordRpc(enabled: boolean) {
+	try {
+		const settings = await get()
+		await set({ ...settings, discord_rpc: enabled })
+		discordRpcEnabled.value = enabled
+	} catch (error) {
+		discordRpcEnabled.value = !enabled
+		handleError(error)
+	}
+}
 
 async function clearCache() {
 	await purge_cache_types([
@@ -137,7 +152,6 @@ async function handleExportDebugInfo() {
 		.exportDebugInfo(formatMessage(troubleshootingMessages.exportDebugInfo))
 		.catch(handleError)
 }
-
 </script>
 
 <template>
@@ -213,6 +227,20 @@ async function handleExportDebugInfo() {
 				:disabled="copyDetailsMutation.isPending.value"
 				:aria-label="formatMessage(messages.alwaysShowCopyDetailsTitle)"
 				@update:model-value="copyDetailsMutation.mutate"
+			/>
+		</div>
+		<div class="flex items-center justify-between gap-4">
+			<div>
+				<h2 class="m-0 text-lg font-semibold text-contrast">
+					{{ formatMessage(messages.discordRpcTitle) }}
+				</h2>
+				<p class="m-0 mt-1">{{ formatMessage(messages.discordRpcDescription) }}</p>
+			</div>
+			<Toggle
+				id="discord-rich-presence"
+				:model-value="discordRpcEnabled"
+				:aria-label="formatMessage(messages.discordRpcTitle)"
+				@update:model-value="updateDiscordRpc"
 			/>
 		</div>
 	</div>

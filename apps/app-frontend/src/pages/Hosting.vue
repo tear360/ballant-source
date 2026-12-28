@@ -114,7 +114,9 @@ const softwareOptions = [
 	{ value: 'vanilla', label: 'Vanilla' },
 	{ value: 'paper', label: 'Paper' },
 	{ value: 'purpur', label: 'Purpur' },
+	{ value: 'spigot', label: 'Spigot' },
 	{ value: 'fabric', label: 'Fabric' },
+	{ value: 'forge', label: 'Forge' },
 ]
 
 const errorText = computed(() => cleanError(error.value))
@@ -405,11 +407,7 @@ onUnmounted(() => {
 			</div>
 		</div>
 
-		<NewModal
-			ref="modal"
-			:header="formatMessage(messages.create)"
-			max-width="520px"
-		>
+		<NewModal ref="modal" :header="formatMessage(messages.create)" max-width="520px">
 			<div class="flex flex-col gap-4">
 				<label class="flex flex-col gap-1.5">
 					<span class="font-semibold text-contrast">{{ formatMessage(messages.name) }}</span>

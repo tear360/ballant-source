@@ -77,7 +77,7 @@ impl DiscordGuard {
             return Ok(());
         }
 
-        let activity = Activity::new().state(msg).assets(
+        let activity = Activity::new().details("Ballant Launcher").state(msg).assets(
             Assets::new()
                 .large_image(DISCORD_LARGE_IMAGE)
                 .large_text(DISCORD_LARGE_TEXT),

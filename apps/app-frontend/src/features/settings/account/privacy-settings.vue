@@ -5,7 +5,6 @@ import {
 	defineMessages,
 	injectNotificationManager,
 	injectPageContext,
-	Toggle,
 	useVIntl,
 } from '@modrinth/ui'
 import { ref, watch } from 'vue'
@@ -63,15 +62,6 @@ const messages = defineMessages({
 		id: 'app.settings.privacy.telemetry.reset-installation-id.success.title',
 		defaultMessage: 'Installation ID reset',
 	},
-	discordRichPresenceTitle: {
-		id: 'app.settings.privacy.discord-rich-presence.title',
-		defaultMessage: 'Discord Rich Presence',
-	},
-	discordRichPresenceDescription: {
-		id: 'app.settings.privacy.discord-rich-presence.description',
-		defaultMessage:
-			'Show Ballant as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart.',
-	},
 })
 
 async function manageAdsPreferences() {
@@ -109,18 +99,6 @@ watch(
 </script>
 
 <template>
-	<div class="flex items-center justify-between gap-4">
-		<div>
-			<h2 class="m-0 text-lg font-semibold text-contrast">
-				{{ formatMessage(messages.discordRichPresenceTitle) }}
-			</h2>
-			<p class="m-0 mt-1">
-				{{ formatMessage(messages.discordRichPresenceDescription) }}
-			</p>
-		</div>
-		<Toggle id="disable-discord-rpc" v-model="settings.discord_rpc" />
-	</div>
-
 	<div v-if="adConsentAvailable" class="mt-6">
 		<h2 class="m-0 text-lg font-semibold text-contrast">
 			{{ formatMessage(messages.adsConsentTitle) }}

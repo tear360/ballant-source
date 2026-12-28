@@ -243,11 +243,6 @@ impl State {
             });
 
             let res = tokio::try_join!(
-                state.presence.discord_rpc.clear_to_default(
-                    true,
-                    &state.pool,
-                    &state.process_manager,
-                ),
                 refresh_all_instances(state),
                 Settings::migrate(&state.pool),
                 ModrinthCredentials::refresh_all(
@@ -257,7 +252,16 @@ impl State {
             );
 
             if let Err(e) = res {
-                tracing::error!("Error running discord RPC: {e}");
+                tracing::error!("Error running startup migrations: {e}");
+            }
+
+            if let Err(error) = state
+                .presence
+                .discord_rpc
+                .clear_to_default(true, &state.pool, &state.process_manager)
+                .await
+            {
+                tracing::warn!("Could not initialize Discord Rich Presence: {error}");
             }
 
             let _ = state
