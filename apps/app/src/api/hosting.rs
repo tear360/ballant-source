@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, LazyLock};
+use tauri::ipc::Channel;
 use tauri::plugin::TauriPlugin;
 use tauri_plugin_http::reqwest;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
@@ -100,6 +101,27 @@ pub struct ContentView {
     pub files: Vec<FileEntry>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostingCreateProgress {
+    pub stage: String,
+    pub java_version: Option<u32>,
+}
+
+fn report_create_progress(progress: &Channel<HostingCreateProgress>, stage: &str) {
+    let _ = progress.send(HostingCreateProgress {
+        stage: stage.to_string(),
+        java_version: None,
+    });
+}
+
+fn report_java_progress(progress: &Channel<HostingCreateProgress>, java_version: u32) {
+    let _ = progress.send(HostingCreateProgress {
+        stage: "java".to_string(),
+        java_version: Some(java_version),
+    });
+}
+
 struct RunningServer {
     child: Child,
     stdin: Option<Arc<Mutex<ChildStdin>>>,
@@ -166,7 +188,13 @@ async fn get_text(url: &str) -> anyhow::Result<String> {
     Ok(response.text().await?)
 }
 
-async fn install_fabric_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+async fn install_fabric_server(
+    root: &Path,
+    dir: &Path,
+    mc_version: &str,
+    progress: &Channel<HostingCreateProgress>,
+) -> anyhow::Result<()> {
+    report_create_progress(progress, "download");
     let meta = get_text(FABRIC_INSTALLER_META).await?;
     let version = meta
         .split("<release>")
@@ -183,7 +211,9 @@ async fn install_fabric_server(root: &Path, dir: &Path, mc_version: &str) -> any
     download_to(&url, &installer)
         .await
         .context("téléchargement de l'installeur Fabric échoué")?;
-    let java = resolve_java(java_major_for(mc_version)).await?;
+    let java_major = java_major_for(mc_version);
+    let java = resolve_java_for_creation(java_major, progress).await?;
+    report_create_progress(progress, "install");
     let mut command = Command::new(&java);
     command
         .arg("-jar")
@@ -259,6 +289,21 @@ async fn resolve_java(major: u32) -> anyhow::Result<PathBuf> {
     }
     let path = theseus::jre::auto_install_java(major).await?;
     Ok(path)
+}
+
+async fn resolve_java_for_creation(
+    major: u32,
+    progress: &Channel<HostingCreateProgress>,
+) -> anyhow::Result<PathBuf> {
+    if let Ok(jres) = theseus::jre::find_filtered_jres(Some(major)).await
+        && let Some(jre) = jres.into_iter().next()
+    {
+        return Ok(PathBuf::from(jre.path));
+    }
+    // Keep Java installation inside the Hosting modal's progress flow instead
+    // of opening the launcher's separate global loading indicator.
+    report_java_progress(progress, major);
+    Ok(theseus::jre::auto_install_java_with_loading(major, false).await?)
 }
 
 async fn resolve_jar_url(software: &str, mc_version: &str) -> anyhow::Result<String> {
@@ -496,7 +541,13 @@ fn content_kind(software: &str) -> Option<&'static str> {
     }
 }
 
-async fn install_forge_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+async fn run_forge_installer(
+    root: &Path,
+    dir: &Path,
+    mc_version: &str,
+    progress: &Channel<HostingCreateProgress>,
+) -> anyhow::Result<()> {
+    report_create_progress(progress, "download");
     let promotions = get_json(FORGE_PROMOTIONS).await?;
     let recommended = format!("{mc_version}-recommended");
     let latest = format!("{mc_version}-latest");
@@ -515,12 +566,21 @@ async fn install_forge_server(root: &Path, dir: &Path, mc_version: &str) -> anyh
         "https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar"
     );
     download_to(&url, &installer).await?;
-    let java = resolve_java(java_major_for(mc_version)).await?;
-    let output = Command::new(java)
+    let java_major = java_major_for(mc_version);
+    let java = resolve_java_for_creation(java_major, progress).await?;
+    report_create_progress(progress, "install");
+    let mut command = Command::new(java);
+    command
         .arg("-jar")
         .arg(&installer)
         .arg("--installServer")
         .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let output = command
         .output()
         .await
         .context("impossible de lancer l'installeur Forge")?;
@@ -535,7 +595,12 @@ async fn install_forge_server(root: &Path, dir: &Path, mc_version: &str) -> anyh
     Ok(())
 }
 
-async fn install_spigot_server(root: &Path, dir: &Path, mc_version: &str) -> anyhow::Result<()> {
+async fn install_spigot_server(
+    root: &Path,
+    dir: &Path,
+    mc_version: &str,
+    progress: &Channel<HostingCreateProgress>,
+) -> anyhow::Result<()> {
     let git = find_git_executable()
         .ok_or_else(|| anyhow!("Spigot BuildTools requiert Git for Windows"))?;
     let git_dir = git
@@ -546,11 +611,14 @@ async fn install_spigot_server(root: &Path, dir: &Path, mc_version: &str) -> any
         std::iter::once(git_dir.to_path_buf()).chain(std::env::split_paths(&inherited_path)),
     )?;
     let build_tools = root.join("BuildTools.jar");
+    report_create_progress(progress, "download");
     if !build_tools.exists() {
         download_to(SPIGOT_BUILDTOOLS, &build_tools).await?;
     }
-    let java = resolve_java(21).await?;
-    let status = Command::new(java)
+    let java = resolve_java_for_creation(21, progress).await?;
+    report_create_progress(progress, "build");
+    let mut command = Command::new(java);
+    command
         .arg("-jar")
         .arg(&build_tools)
         .arg("--rev")
@@ -559,6 +627,12 @@ async fn install_spigot_server(root: &Path, dir: &Path, mc_version: &str) -> any
         .arg("SPIGOT")
         .env("PATH", build_path)
         .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let status = command
         .output()
         .await
         .context("impossible de lancer Spigot BuildTools")?;
@@ -804,6 +878,7 @@ pub async fn hosting_create(
     name: String,
     software: String,
     mc_version: String,
+    on_progress: Channel<HostingCreateProgress>,
 ) -> Result<HostingServerView> {
     let name = name.trim().to_string();
     if name.is_empty() {
@@ -813,19 +888,26 @@ pub async fn hosting_create(
     let id = uuid::Uuid::new_v4().to_string();
     let dir = root.join("servers").join(&id);
     tokio::fs::create_dir_all(&dir).await?;
+    report_create_progress(&on_progress, "preparing");
 
     let result: anyhow::Result<LocalServer> = async {
         match software.as_str() {
-            "fabric" => install_fabric_server(&root, &dir, &mc_version).await?,
-            "forge" => install_forge_server(&root, &dir, &mc_version).await?,
-            "spigot" => install_spigot_server(&root, &dir, &mc_version).await?,
+            "fabric" => {
+                install_fabric_server(&root, &dir, &mc_version, &on_progress).await?
+            }
+            "forge" => run_forge_installer(&root, &dir, &mc_version, &on_progress).await?,
+            "spigot" => {
+                install_spigot_server(&root, &dir, &mc_version, &on_progress).await?
+            }
             _ => {
+                report_create_progress(&on_progress, "download");
                 let jar_url = resolve_jar_url(&software, &mc_version).await?;
                 download_to(&jar_url, &dir.join("server.jar"))
                     .await
                     .context("téléchargement du serveur échoué")?;
             }
         }
+        report_create_progress(&on_progress, "finalize");
         tokio::fs::write(dir.join("eula.txt"), "eula=true\n").await?;
         let port = free_port();
         let properties = format!(
@@ -979,12 +1061,14 @@ pub async fn hosting_delete(id: String) -> Result<()> {
         stop_entry(entry).await;
     }
     let root = root_dir().await?;
+    if dir.exists() {
+        tokio::fs::remove_dir_all(&dir)
+            .await
+            .context("Impossible de supprimer les fichiers du serveur")?;
+    }
     let mut servers = load_servers(&root).await;
     servers.retain(|s| s.id != id);
     save_servers(&root, &servers).await?;
-    if dir.exists() {
-        let _ = tokio::fs::remove_dir_all(&dir).await;
-    }
     LOGS.lock().await.remove(&id);
     Ok(())
 }

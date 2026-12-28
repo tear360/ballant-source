@@ -13,6 +13,8 @@ import {
 import {
 	Admonition,
 	Button,
+	commonMessages,
+	ConfirmModal,
 	defineMessages,
 	IconButton,
 	Input,
@@ -32,6 +34,7 @@ import {
 	hostingStart,
 	hostingStop,
 	hostingVersions,
+	type HostingCreateProgress,
 	type HostingServer,
 } from '@/helpers/hosting'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
@@ -67,10 +70,6 @@ const messages = defineMessages({
 	starting: { id: 'hosting.local.starting', defaultMessage: 'Démarrage...' },
 	stop: { id: 'hosting.local.stop', defaultMessage: 'Arrêter' },
 	remove: { id: 'hosting.local.remove', defaultMessage: 'Supprimer' },
-	removeConfirm: {
-		id: 'hosting.local.remove-confirm',
-		defaultMessage: 'Clique encore pour supprimer',
-	},
 	online: { id: 'hosting.local.online', defaultMessage: 'En ligne' },
 	offline: { id: 'hosting.local.offline', defaultMessage: 'Arrêté' },
 	connecting: {
@@ -82,6 +81,43 @@ const messages = defineMessages({
 	versionsLoading: {
 		id: 'hosting.local.versions-loading',
 		defaultMessage: 'Chargement des versions...',
+	},
+	progressPreparing: {
+		id: 'hosting.local.progress.preparing',
+		defaultMessage: 'Préparation du serveur...',
+	},
+	progressDownload: {
+		id: 'hosting.local.progress.download',
+		defaultMessage: 'Téléchargement des fichiers du serveur...',
+	},
+	progressJava: {
+		id: 'hosting.local.progress.java',
+		defaultMessage: 'Installation de Java {version} dans le launcher...',
+	},
+	progressInstall: {
+		id: 'hosting.local.progress.install',
+		defaultMessage: 'Installation de {software}...',
+	},
+	progressBuild: {
+		id: 'hosting.local.progress.build',
+		defaultMessage: 'Compilation de Spigot. Cette opération peut prendre plusieurs minutes.',
+	},
+	progressFinalize: {
+		id: 'hosting.local.progress.finalize',
+		defaultMessage: 'Finalisation du serveur...',
+	},
+	createInfo: {
+		id: 'hosting.local.create-info',
+		defaultMessage:
+			'La création télécharge les fichiers du serveur Minecraft. Forge, Fabric et Spigot nécessitent aussi Java; le launcher l’installe si la version requise manque.',
+	},
+	deleteTitle: {
+		id: 'hosting.local.delete.title',
+		defaultMessage: 'Supprimer ce serveur ?',
+	},
+	deleteDescription: {
+		id: 'hosting.local.delete.description',
+		defaultMessage: 'Le serveur {name} et tous ses fichiers seront supprimés définitivement.',
 	},
 })
 
@@ -100,6 +136,7 @@ const error = ref('')
 const createError = ref('')
 const modal = ref<InstanceType<typeof NewModal>>()
 const creating = ref(false)
+const creationProgress = ref<HostingCreateProgress | null>(null)
 const name = ref('')
 const software = ref('vanilla')
 const mcVersion = ref('')
@@ -107,8 +144,8 @@ const versions = ref<string[]>([])
 const versionsLoading = ref(false)
 const busyId = ref<string | null>(null)
 const copiedId = ref<string | null>(null)
-const confirmDeleteId = ref<string | null>(null)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
+const deleteModal = ref<InstanceType<typeof ConfirmModal> | null>(null)
+const serverToDelete = ref<HostingServer | null>(null)
 
 const softwareOptions = [
 	{ value: 'vanilla', label: 'Vanilla' },
@@ -120,6 +157,21 @@ const softwareOptions = [
 ]
 
 const errorText = computed(() => cleanError(error.value))
+const creationStatus = computed(() => {
+	const stage = creationProgress.value?.stage
+	if (stage === 'download') return formatMessage(messages.progressDownload)
+	if (stage === 'java') {
+		return formatMessage(messages.progressJava, {
+			version: creationProgress.value?.javaVersion ?? '',
+		})
+	}
+	if (stage === 'install') {
+		return formatMessage(messages.progressInstall, { software: selectedSoftwareLabel.value })
+	}
+	if (stage === 'build') return formatMessage(messages.progressBuild)
+	if (stage === 'finalize') return formatMessage(messages.progressFinalize)
+	return formatMessage(messages.progressPreparing)
+})
 
 const selectedSoftwareLabel = computed(
 	() => softwareOptions.find((option) => option.value === software.value)?.label ?? '',
@@ -183,14 +235,18 @@ async function createServer() {
 	createError.value = ''
 	if (!name.value.trim() || !mcVersion.value) return
 	creating.value = true
+	creationProgress.value = { stage: 'preparing' }
 	try {
-		await hostingCreate(name.value, software.value, mcVersion.value)
+		await hostingCreate(name.value, software.value, mcVersion.value, (progress) => {
+			creationProgress.value = progress
+		})
 		modal.value?.hide()
 		await refresh()
 	} catch (e) {
 		createError.value = cleanError(e)
 	} finally {
 		creating.value = false
+		creationProgress.value = null
 	}
 }
 
@@ -220,14 +276,15 @@ async function stopServer(server: HostingServer) {
 	}
 }
 
-async function deleteServer(server: HostingServer) {
-	if (confirmDeleteId.value !== server.id) {
-		confirmDeleteId.value = server.id
-		clearTimeout(confirmTimer)
-		confirmTimer = setTimeout(() => (confirmDeleteId.value = null), 4000)
-		return
-	}
-	confirmDeleteId.value = null
+function deleteServer(server: HostingServer) {
+	serverToDelete.value = server
+	deleteModal.value?.show()
+}
+
+async function confirmDeleteServer() {
+	const server = serverToDelete.value
+	if (!server) return
+	serverToDelete.value = null
 	error.value = ''
 	busyId.value = server.id
 	try {
@@ -266,7 +323,6 @@ onMounted(() => {
 
 onUnmounted(() => {
 	clearInterval(refreshTimer)
-	clearTimeout(confirmTimer)
 })
 </script>
 
@@ -392,11 +448,7 @@ onUnmounted(() => {
 							class="ml-auto"
 							type="quiet"
 							color="red"
-							:label="
-								formatMessage(
-									confirmDeleteId === server.id ? messages.removeConfirm : messages.remove,
-								)
-							"
+							:label="formatMessage(messages.remove)"
 							:disabled="busyId === server.id"
 							@click="deleteServer(server)"
 						>
@@ -454,9 +506,24 @@ onUnmounted(() => {
 						</TeleportOverflowMenu>
 					</div>
 				</div>
+				<Admonition v-if="!creating" type="info" class="shadow-none">
+					{{ formatMessage(messages.createInfo) }}
+				</Admonition>
 				<Admonition v-if="createError" type="critical" class="shadow-none">
 					{{ createError }}
 				</Admonition>
+				<div v-if="creating" class="flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
+					<p class="m-0 text-sm text-secondary" role="status" aria-live="polite">
+						{{ creationStatus }}
+					</p>
+					<div
+						class="h-2 overflow-hidden rounded-full bg-surface-4"
+						role="progressbar"
+						:aria-label="creationStatus"
+					>
+						<div class="h-full w-1/3 animate-pulse rounded-full bg-brand" />
+					</div>
+				</div>
 				<div class="flex justify-end gap-2">
 					<Button type="quiet" :disabled="creating" @click="modal?.hide()">
 						{{ formatMessage(messages.cancel) }}
@@ -473,5 +540,14 @@ onUnmounted(() => {
 				</div>
 			</div>
 		</NewModal>
+		<ConfirmModal
+			ref="deleteModal"
+			:title="formatMessage(messages.deleteTitle)"
+			:description="
+				formatMessage(messages.deleteDescription, { name: serverToDelete?.name ?? '' })
+			"
+			:proceed-label="formatMessage(commonMessages.deleteLabel)"
+			@proceed="confirmDeleteServer"
+		/>
 	</div>
 </template>

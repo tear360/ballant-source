@@ -1,4 +1,9 @@
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
+
+export type HostingCreateProgress = {
+	stage: 'preparing' | 'download' | 'java' | 'install' | 'build' | 'finalize'
+	javaVersion?: number | null
+}
 
 export type HostingServer = {
 	id: string
@@ -36,8 +41,33 @@ export type HostingContent = {
 }
 
 export function cleanError(error: unknown): string {
-	const raw = error instanceof Error ? error.message : String(error)
-	return raw.replace(/^Error:\s*/i, '')
+	if (error instanceof Error) return error.message.replace(/^Error:\s*/i, '')
+	if (typeof error === 'string') {
+		const trimmed = error.trim()
+		if (!trimmed) return 'Une erreur inconnue est survenue.'
+		try {
+			const parsed: unknown = JSON.parse(trimmed)
+			if (parsed && typeof parsed === 'object') return cleanError(parsed)
+		} catch {
+			// Tauri often rejects with a plain string instead of an Error instance.
+		}
+		return trimmed.replace(/^Error:\s*/i, '')
+	}
+	if (error && typeof error === 'object') {
+		const details = error as Record<string, unknown>
+		for (const key of ['message', 'error', 'reason', 'cause']) {
+			if (details[key] !== undefined && details[key] !== error) {
+				const message = cleanError(details[key])
+				if (message) return message
+			}
+		}
+		try {
+			return JSON.stringify(error)
+		} catch {
+			return 'Une erreur inconnue est survenue.'
+		}
+	}
+	return 'Une erreur inconnue est survenue.'
 }
 
 export async function hostingList(): Promise<HostingServer[]> {
@@ -52,11 +82,13 @@ export async function hostingCreate(
 	name: string,
 	software: string,
 	mcVersion: string,
+	onProgress: (progress: HostingCreateProgress) => void,
 ): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_create', {
 		name,
 		software,
 		mcVersion,
+		onProgress: new Channel<HostingCreateProgress>(onProgress),
 	})
 }
 

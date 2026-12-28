@@ -20,6 +20,8 @@ import {
 import {
 	Admonition,
 	Button,
+	commonMessages,
+	ConfirmModal,
 	defineMessages,
 	IconButton,
 	Input,
@@ -73,6 +75,11 @@ const messages = defineMessages({
 	removeConfirm: {
 		id: 'hosting.local.remove-confirm',
 		defaultMessage: 'Clique encore pour supprimer',
+	},
+	deleteTitle: { id: 'hosting.local.delete.title', defaultMessage: 'Supprimer ce serveur ?' },
+	deleteDescription: {
+		id: 'hosting.local.delete.description',
+		defaultMessage: 'Le serveur {name} et tous ses fichiers seront supprimés définitivement.',
 	},
 	online: { id: 'hosting.local.online', defaultMessage: 'En ligne' },
 	offline: { id: 'hosting.local.offline', defaultMessage: 'Arrêté' },
@@ -174,8 +181,7 @@ const error = ref('')
 const statusError = ref('')
 const busy = ref(false)
 const copying = ref(false)
-const confirmDelete = ref(false)
-let confirmTimer: ReturnType<typeof setTimeout> | undefined
+const deleteModal = ref<InstanceType<typeof ConfirmModal> | null>(null)
 
 const tab = ref(0)
 const tabs = computed(() => [
@@ -228,15 +234,13 @@ async function restartServer() {
 	}
 }
 
-async function deleteServer() {
+function deleteServer() {
 	if (!server.value) return
-	if (!confirmDelete.value) {
-		confirmDelete.value = true
-		clearTimeout(confirmTimer)
-		confirmTimer = setTimeout(() => (confirmDelete.value = false), 4000)
-		return
-	}
-	confirmDelete.value = false
+	deleteModal.value?.show()
+}
+
+async function confirmDeleteServer() {
+	if (!server.value) return
 	busy.value = true
 	try {
 		await hostingDelete(server.value.id)
@@ -495,12 +499,18 @@ onMounted(async () => {
 onUnmounted(() => {
 	clearInterval(statusTimer)
 	clearInterval(logsTimer)
-	clearTimeout(confirmTimer)
 	clearTimeout(confirmPathTimer)
 })
 </script>
 
 <template>
+	<ConfirmModal
+		ref="deleteModal"
+		:title="formatMessage(messages.deleteTitle)"
+		:description="formatMessage(messages.deleteDescription, { name: server?.name ?? '' })"
+		:proceed-label="formatMessage(commonMessages.deleteLabel)"
+		@proceed="confirmDeleteServer"
+	/>
 	<div class="box-border h-full overflow-y-auto p-6">
 		<div v-if="!loaded" class="flex items-center justify-center gap-2 p-10 text-secondary">
 			<SpinnerIcon class="animate-spin" />
@@ -573,7 +583,7 @@ onUnmounted(() => {
 					<IconButton
 						type="quiet"
 						color="red"
-						:label="formatMessage(confirmDelete ? messages.removeConfirm : messages.remove)"
+						:label="formatMessage(messages.remove)"
 						:disabled="busy"
 						@click="deleteServer"
 					>

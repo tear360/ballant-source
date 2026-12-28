@@ -10,7 +10,7 @@ use tokio::sync::RwLock;
 use crate::state::ProcessManager;
 
 /// Discord application used for Ballant's Rich Presence.
-const DISCORD_CLIENT_ID: &str = "1586868029384983";
+const DISCORD_CLIENT_ID: &str = "1586868028409384983";
 /// Image asset key and label set in the Ballant Discord application.
 const DISCORD_LARGE_IMAGE: &str = "icone_orange";
 const DISCORD_LARGE_TEXT: &str = "Ballant";
@@ -41,8 +41,10 @@ impl DiscordGuard {
             if client.connect().is_ok() {
                 self.connected
                     .store(true, std::sync::atomic::Ordering::Relaxed);
+                tracing::info!("Connected to Discord Rich Presence IPC");
                 return true;
             }
+            tracing::debug!("Discord Rich Presence IPC is unavailable; will retry");
             return false;
         }
         true
@@ -87,15 +89,24 @@ impl DiscordGuard {
         // If the existing connection fails, attempt to reconnect and try again
         let mut client: tokio::sync::RwLockWriteGuard<'_, DiscordIpcClient> =
             self.client.write().await;
-        let res = client.set_activity(activity.clone());
-
-        if reconnect_if_fail {
-            if let Err(_e) = res {
-                client.reconnect()?;
-                return Ok(client.set_activity(activity)?); // try again, but don't reconnect if it fails again
+        if let Err(error) = client.set_activity(activity.clone()) {
+            self.connected
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+            if !reconnect_if_fail {
+                return Err(error.into());
             }
-        } else {
-            res?;
+
+            if let Err(reconnect_error) = client.reconnect() {
+                tracing::warn!("Could not reconnect Discord Rich Presence: {reconnect_error}");
+                return Err(reconnect_error.into());
+            }
+            self.connected
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Err(retry_error) = client.set_activity(activity) {
+                self.connected
+                    .store(false, std::sync::atomic::Ordering::Relaxed);
+                return Err(retry_error.into());
+            }
         }
 
         Ok(())
@@ -114,15 +125,24 @@ impl DiscordGuard {
         // Attempt to clear the activity
         // If the existing connection fails, attempt to reconnect and try again
         let mut client = self.client.write().await;
-        let res = client.clear_activity();
-
-        if reconnect_if_fail {
-            if res.is_err() {
-                client.reconnect()?;
-                return Ok(client.clear_activity()?); // try again, but don't reconnect if it fails again
+        if let Err(error) = client.clear_activity() {
+            self.connected
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+            if !reconnect_if_fail {
+                return Err(error.into());
             }
-        } else {
-            res?;
+
+            if let Err(reconnect_error) = client.reconnect() {
+                tracing::warn!("Could not reconnect Discord Rich Presence: {reconnect_error}");
+                return Err(reconnect_error.into());
+            }
+            self.connected
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Err(retry_error) = client.clear_activity() {
+                self.connected
+                    .store(false, std::sync::atomic::Ordering::Relaxed);
+                return Err(retry_error.into());
+            }
         }
         Ok(())
     }

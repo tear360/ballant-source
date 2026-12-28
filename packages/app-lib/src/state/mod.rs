@@ -264,6 +264,36 @@ impl State {
                 tracing::warn!("Could not initialize Discord Rich Presence: {error}");
             }
 
+            let discord_state = Arc::clone(state);
+            tokio::spawn(async move {
+                let mut retry = tokio::time::interval(
+                    std::time::Duration::from_secs(15),
+                );
+                retry.set_missed_tick_behavior(
+                    tokio::time::MissedTickBehavior::Skip,
+                );
+                // The first interval tick is immediate; wait before retrying so
+                // startup only sends the activity once.
+                retry.tick().await;
+                loop {
+                    retry.tick().await;
+                    if let Err(error) = discord_state
+                        .presence
+                        .discord_rpc
+                        .clear_to_default(
+                            true,
+                            &discord_state.pool,
+                            &discord_state.process_manager,
+                        )
+                        .await
+                    {
+                        tracing::debug!(
+                            "Discord Rich Presence retry failed: {error}"
+                        );
+                    }
+                }
+            });
+
             let _ = state
                 .presence
                 .friends_socket
