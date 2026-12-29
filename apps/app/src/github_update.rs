@@ -8,12 +8,12 @@ use tauri_plugin_http::reqwest;
 use tokio::io::AsyncWriteExt;
 
 const GITHUB_LATEST_RELEASE: &str =
-    "https://api.github.com/repos/tear360/ballant/releases/latest";
+    "https://api.github.com/repos/tear360/ballant-source/releases/latest";
 const GITHUB_INSTALLER_PREFIX: &str =
-    "https://github.com/tear360/ballant/releases/download/";
+    "https://github.com/tear360/ballant-source/releases/download/";
 
 fn user_agent() -> String {
-    format!("Ballant/{} (https://github.com/tear360/ballant)", env!("CARGO_PKG_VERSION"))
+    format!("Ballant/{} (https://github.com/tear360/ballant-source)", env!("CARGO_PKG_VERSION"))
 }
 
 #[derive(Debug, Clone, Serialize)]

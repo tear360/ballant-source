@@ -1709,7 +1709,7 @@ setAppUpdateActions({
 	download: downloadAvailableUpdate,
 	install: installUpdate,
 	changelog: () =>
-		openUrl(availableUpdate.value?.htmlUrl || 'https://github.com/tear360/ballant/releases'),
+		openUrl(availableUpdate.value?.htmlUrl || 'https://github.com/tear360/ballant-source/releases'),
 })
 
 async function openModrinthProjectLinkInApp(parsed) {

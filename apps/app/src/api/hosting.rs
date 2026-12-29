@@ -15,7 +15,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::Mutex;
 
-const USER_AGENT: &str = "Ballant/1.0.0 (https://github.com/tear360/ballant)";
+const USER_AGENT: &str = "Ballant/1.0.0 (https://github.com/tear360/ballant-source)";
 const MAX_LOG_LINES: usize = 500;
 const FABRIC_INSTALLER_META: &str =
     "https://maven.fabricmc.net/net/fabricmc/fabric-installer/maven-metadata.xml";
