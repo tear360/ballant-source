@@ -2,6 +2,13 @@ const DOMAIN = 'chorizo.dpdns.org';
 const RESERVED = new Set(['www', 'api', 'mail', 'ns', 'ns1', 'ns2', 'admin', 'ballant', 'dns', 'ftp', 'smtp']);
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+const TUNNEL_SUFFIXES = [
+	'.pinggy.io',
+	'.pinggy.link',
+	'.pinggy.online',
+	'.pinggy-free.link',
+	'.pinggy-free.online',
+];
 const SECRET_RE = /^[a-zA-Z0-9_-]{16,80}$/;
 
 function json(data, status = 200) {
@@ -45,7 +52,7 @@ function validateTarget(target) {
 		.trim()
 		.toLowerCase()
 		.replace(/\.$/, '');
-	if (!HOST_RE.test(host) || !host.endsWith('.pinggy.io')) {
+	if (!HOST_RE.test(host) || !TUNNEL_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
 		return null;
 	}
 	return host;
