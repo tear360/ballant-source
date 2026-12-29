@@ -63,7 +63,7 @@ import {
 	hostingDeletePath,
 	type HostingFileEntry,
 	hostingFiles,
-	hostingGetDomain,
+	HOSTING_DOMAIN,
 	hostingInstallProject,
 	hostingLogs,
 	type HostingPlayers,
@@ -541,7 +541,7 @@ const memoryMb = ref(2048)
 const savingMemory = ref(false)
 const memorySaved = ref(false)
 const subdomain = ref('')
-const domainSuffix = ref<string | null>(null)
+const domainSuffix = HOSTING_DOMAIN
 const savingSubdomain = ref(false)
 const subdomainSaved = ref(false)
 const savingIcon = ref(false)
@@ -789,15 +789,6 @@ async function saveMemory() {
 	}
 }
 
-async function loadHostingDomain() {
-	try {
-		const current = await hostingGetDomain()
-		domainSuffix.value = current.domain
-	} catch (e) {
-		console.error('hosting_get_domain failed', e)
-	}
-}
-
 async function saveSubdomain() {
 	const current = server.value
 	if (!current || savingSubdomain.value) return
@@ -858,7 +849,6 @@ function openSettings() {
 	subdomainSaved.value = false
 	propertiesSaved.value = false
 	settingsModal.value?.show()
-	void loadHostingDomain()
 	void loadServerProperties()
 }
 

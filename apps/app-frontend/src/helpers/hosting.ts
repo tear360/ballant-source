@@ -22,10 +22,7 @@ export type HostingServer = {
 	icon: string | null
 }
 
-export type HostingDomain = {
-	domain: string | null
-	token_set: boolean
-}
+export const HOSTING_DOMAIN = 'chorizo.dpdns.org'
 
 export type HostingFileEntry = {
 	name: string
@@ -158,17 +155,6 @@ export async function hostingStop(id: string): Promise<HostingServer> {
 
 export async function hostingStatus(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_status', { id })
-}
-
-export async function hostingGetDomain(): Promise<HostingDomain> {
-	return await invoke<HostingDomain>('plugin:hosting|hosting_get_domain')
-}
-
-export async function hostingSetDomain(
-	domain: string,
-	apiToken: string | null,
-): Promise<HostingDomain> {
-	return await invoke<HostingDomain>('plugin:hosting|hosting_set_domain', { domain, apiToken })
 }
 
 export async function hostingUpdateSettings(

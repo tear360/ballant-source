@@ -484,8 +484,6 @@ fn main() {
                 InlinedPlugin::new()
                     .commands(&[
                         "hosting_list",
-                        "hosting_get_domain",
-                        "hosting_set_domain",
                         "hosting_versions",
                         "hosting_create",
                         "hosting_delete",

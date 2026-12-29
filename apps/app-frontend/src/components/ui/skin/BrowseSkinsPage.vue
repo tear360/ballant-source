@@ -77,17 +77,22 @@
 				@click="importSkin(skin)"
 			>
 				<div
-					class="flex h-40 w-full items-center justify-center overflow-hidden rounded-xl bg-surface-1"
+					class="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-xl bg-surface-1"
 				>
-					<SpinnerIcon v-if="importedIds.includes(skin.id)" class="size-6 text-brand" />
 					<img
-						v-else-if="previews[skin.id]"
+						v-if="previews[skin.id]"
 						:src="previews[skin.id]"
 						:alt="displayName(skin)"
 						class="h-full w-full object-contain"
 						draggable="false"
 					/>
 					<SpinnerIcon v-else class="size-5 animate-spin text-secondary" />
+					<span
+						v-if="importedIds.includes(skin.id)"
+						class="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-brand text-white"
+					>
+						<CheckIcon class="size-4" />
+					</span>
 				</div>
 				<span class="line-clamp-1 w-full text-xs font-semibold text-contrast">
 					{{ displayName(skin) }}
@@ -111,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeftIcon, SearchIcon, SpinnerIcon } from '@modrinth/assets'
+import { ArrowLeftIcon, CheckIcon, SearchIcon, SpinnerIcon } from '@modrinth/assets'
 import {
 	Button,
 	commonMessages,
