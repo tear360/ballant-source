@@ -449,12 +449,13 @@ where
 }
 
 fn ssh_program() -> PathBuf {
-    let bundled = PathBuf::from(r"C:\Windows\System32\OpenSSH\ssh.exe");
-    if bundled.exists() {
-        bundled
-    } else {
-        PathBuf::from("ssh")
+    if cfg!(windows) {
+        let bundled = PathBuf::from(r"C:\Windows\System32\OpenSSH\ssh.exe");
+        if bundled.exists() {
+            return bundled;
+        }
     }
+    PathBuf::from("ssh")
 }
 
 fn strip_terminal_codes(input: &str) -> String {
@@ -544,7 +545,11 @@ async fn start_tunnel(
         .arg("-o")
         .arg("StrictHostKeyChecking=no")
         .arg("-o")
-        .arg("UserKnownHostsFile=NUL")
+        .arg(if cfg!(windows) {
+            "UserKnownHostsFile=NUL"
+        } else {
+            "UserKnownHostsFile=/dev/null"
+        })
         .arg("-o")
         .arg("ConnectTimeout=8")
         .arg("-o")
@@ -564,7 +569,11 @@ async fn start_tunnel(
         .stderr(Stdio::piped());
     #[cfg(windows)]
     command.creation_flags(0x08000000);
-    let mut child = command.spawn().context("impossible de lancer SSH")?;
+    let mut child = command.spawn().context(if cfg!(windows) {
+        "impossible de lancer SSH"
+    } else {
+        "impossible de lancer SSH (installe le paquet openssh-client)"
+    })?;
 
     if let Some(stdout) = child.stdout.take() {
         let address = address.clone();
@@ -810,8 +819,13 @@ async fn install_spigot_server(
     mc_version: &str,
     progress: &Channel<HostingCreateProgress>,
 ) -> anyhow::Result<()> {
-    let git = find_git_executable()
-        .ok_or_else(|| anyhow!("Spigot BuildTools requiert Git for Windows"))?;
+    let git = find_git_executable().ok_or_else(|| {
+        if cfg!(windows) {
+            anyhow!("Spigot BuildTools requiert Git for Windows")
+        } else {
+            anyhow!("Spigot BuildTools requiert Git (installe-le avec ton gestionnaire de paquets)")
+        }
+    })?;
     let git_dir = git
         .parent()
         .ok_or_else(|| anyhow!("Dossier Git introuvable"))?;
@@ -876,16 +890,18 @@ fn find_git_executable() -> Option<PathBuf> {
             }
         }
     }
-    for variable in ["ProgramFiles", "LOCALAPPDATA"] {
-        if let Some(base) = std::env::var_os(variable) {
-            let base = PathBuf::from(base);
-            let candidate = if variable == "LOCALAPPDATA" {
-                base.join("Programs/Git/cmd").join(executable)
-            } else {
-                base.join("Git/cmd").join(executable)
-            };
-            if candidate.is_file() {
-                return Some(candidate);
+    if cfg!(windows) {
+        for variable in ["ProgramFiles", "LOCALAPPDATA"] {
+            if let Some(base) = std::env::var_os(variable) {
+                let base = PathBuf::from(base);
+                let candidate = if variable == "LOCALAPPDATA" {
+                    base.join("Programs/Git/cmd").join(executable)
+                } else {
+                    base.join("Git/cmd").join(executable)
+                };
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
             }
         }
     }
@@ -897,10 +913,15 @@ async fn forge_launch_args(dir: &Path) -> anyhow::Result<Vec<String>> {
     let mut entries = tokio::fs::read_dir(&forge_root).await?;
     while let Some(entry) = entries.next_entry().await? {
         // Forge's server installer can emit unix_args.txt on all platforms;
-        // some releases also include win_args.txt. Either argument file works
-        // with Java on Windows, so prefer the platform-specific one when present.
+        // some releases also include win_args.txt. Prefer the argument file
+        // that matches the current platform when present.
         let version_dir = entry.path();
-        let args_file = ["win_args.txt", "unix_args.txt"]
+        let args_names: [&str; 2] = if cfg!(windows) {
+            ["win_args.txt", "unix_args.txt"]
+        } else {
+            ["unix_args.txt", "win_args.txt"]
+        };
+        let args_file = args_names
             .into_iter()
             .map(|name| version_dir.join(name))
             .find(|path| path.is_file());

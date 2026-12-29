@@ -87,7 +87,20 @@ fn update_dir() -> PathBuf {
 
 fn is_installer_asset(name: &str) -> bool {
     let lower = name.to_lowercase();
-    lower.starts_with("ballant_") && lower.ends_with(".exe") && lower.contains("setup")
+    let supported = if cfg!(target_os = "linux") {
+        lower.ends_with(".deb")
+    } else {
+        lower.ends_with(".exe") && lower.contains("setup")
+    };
+    lower.starts_with("ballant_") && supported
+}
+
+#[cfg(target_os = "linux")]
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|directory| directory.join(name))
+        .find(|candidate| candidate.is_file())
 }
 
 fn valid_installer_url(url: &str) -> bool {
@@ -171,7 +184,13 @@ pub async fn github_download_update(
     else {
         return Err(anyhow!("Nom d'installateur invalide").into());
     };
-    if !file_name.to_lowercase().ends_with(".exe") || !is_installer_asset(file_name) {
+    let lower_name = file_name.to_lowercase();
+    let expected_extension = if cfg!(target_os = "linux") {
+        ".deb"
+    } else {
+        ".exe"
+    };
+    if !lower_name.ends_with(expected_extension) || !is_installer_asset(file_name) {
         return Err(anyhow!("Nom d'installateur invalide").into());
     }
 
@@ -260,10 +279,57 @@ pub async fn github_download_update(
 
 #[tauri::command]
 pub async fn github_install_update(app: tauri::AppHandle, installer_path: String) -> Result<()> {
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         let _ = (app, installer_path);
         Err(anyhow!("Mise à jour automatique indisponible sur ce système").into())
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let path = PathBuf::from(&installer_path);
+        let expected_dir = update_dir();
+        let canonical = tokio::fs::canonicalize(&path)
+            .await
+            .context("installateur de mise à jour introuvable")?;
+        let canonical_dir = tokio::fs::canonicalize(&expected_dir)
+            .await
+            .context("dossier de mise à jour introuvable")?;
+        if !canonical.starts_with(&canonical_dir)
+            || canonical
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_none_or(|extension| !extension.eq_ignore_ascii_case("deb"))
+        {
+            return Err(anyhow!("Installateur de mise à jour invalide").into());
+        }
+
+        let pkexec = find_in_path("pkexec").ok_or_else(|| {
+            anyhow!(
+                "pkexec est introuvable. Installe la mise à jour avec : sudo apt install \"{}\"",
+                canonical.to_string_lossy()
+            )
+        })?;
+        let mut command = std::process::Command::new(pkexec);
+        if let Some(apt_get) = find_in_path("apt-get") {
+            command
+                .arg(apt_get)
+                .arg("install")
+                .arg("-y")
+                .arg(&canonical);
+        } else {
+            command.arg("dpkg").arg("-i").arg(&canonical);
+        }
+        command
+            .spawn()
+            .context("impossible de lancer l'installation de la mise à jour")?;
+
+        let app_handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+            app_handle.exit(0);
+        });
+        Ok(())
     }
 
     #[cfg(target_os = "windows")]
