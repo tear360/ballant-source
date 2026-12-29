@@ -4049,6 +4049,45 @@
   "hosting.content.sort.relevance": {
     "message": "Relevance"
   },
+  "hosting.domain.button": {
+    "message": "Domain"
+  },
+  "hosting.domain.description": {
+    "message": "Each server gets an address like vanille.chorizo.dpdns.org. The launcher creates and updates the DNS record by itself."
+  },
+  "hosting.domain.info": {
+    "message": "Java players join with the custom address. Bedrock keeps the tunnel address."
+  },
+  "hosting.domain.label": {
+    "message": "Domain"
+  },
+  "hosting.domain.placeholder": {
+    "message": "chorizo.dpdns.org"
+  },
+  "hosting.domain.save": {
+    "message": "Save"
+  },
+  "hosting.domain.saved": {
+    "message": "Domain saved"
+  },
+  "hosting.domain.title": {
+    "message": "Custom domain"
+  },
+  "hosting.domain.token-help": {
+    "message": "The chorizo.dpdns.org domain uses a shared relay: no token is needed. Fill the token only to use another domain. The token stays on this PC and is never sent to players."
+  },
+  "hosting.domain.token-label": {
+    "message": "Cloudflare API token"
+  },
+  "hosting.domain.token-placeholder": {
+    "message": "No token needed (managed automatically)"
+  },
+  "hosting.domain.token-saved": {
+    "message": "Token saved on this PC. Leave empty to keep it."
+  },
+  "hosting.files.back": {
+    "message": "Back"
+  },
   "hosting.files.cancel": {
     "message": "Cancel"
   },
@@ -4462,6 +4501,15 @@
   },
   "hosting.settings.saved": {
     "message": "Saved"
+  },
+  "hosting.settings.subdomain.description": {
+    "message": "The start of your server address: vanille gives vanille.{domain}."
+  },
+  "hosting.settings.subdomain.no-domain": {
+    "message": "First set your domain on the Host a server page to choose a custom address."
+  },
+  "hosting.settings.subdomain.title": {
+    "message": "Custom address"
   },
   "hosting.settings.tab.general": {
     "message": "General"
@@ -5389,6 +5437,9 @@
   },
   "app.skins.browse.source-note": {
     "message": "Skins are fetched from laby.net. Click a skin to add it to your library."
+  },
+  "app.skins.browse.back": {
+    "message": "Back"
   },
   "app.skins.browse.empty": {
     "message": "No skins found."

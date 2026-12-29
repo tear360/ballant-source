@@ -1,0 +1,7 @@
+name = "ballant-dns"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[vars]
+CLOUDFLARE_ZONE_ID = "2f6e606203b79ae071bcb34a7fd77edd"

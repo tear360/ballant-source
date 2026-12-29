@@ -4049,6 +4049,45 @@
   "hosting.content.sort.relevance": {
     "message": "Pertinence"
   },
+  "hosting.domain.button": {
+    "message": "Domaine"
+  },
+  "hosting.domain.description": {
+    "message": "Chaque serveur obtient une adresse comme vanille.chorizo.dpdns.org. Le launcher crée et met à jour l’enregistrement DNS tout seul."
+  },
+  "hosting.domain.info": {
+    "message": "Les joueurs Java se connectent avec l’adresse personnalisée. Bedrock garde l’adresse du tunnel."
+  },
+  "hosting.domain.label": {
+    "message": "Domaine"
+  },
+  "hosting.domain.placeholder": {
+    "message": "chorizo.dpdns.org"
+  },
+  "hosting.domain.save": {
+    "message": "Enregistrer"
+  },
+  "hosting.domain.saved": {
+    "message": "Domaine enregistré"
+  },
+  "hosting.domain.title": {
+    "message": "Domaine personnalisé"
+  },
+  "hosting.domain.token-help": {
+    "message": "Le domaine chorizo.dpdns.org est géré par un relais partagé : aucun jeton n’est nécessaire. Remplis le jeton seulement pour utiliser un autre domaine. Le jeton reste sur ce PC et n’est jamais envoyé aux joueurs."
+  },
+  "hosting.domain.token-label": {
+    "message": "Jeton API Cloudflare"
+  },
+  "hosting.domain.token-placeholder": {
+    "message": "Aucun jeton nécessaire (géré automatiquement)"
+  },
+  "hosting.domain.token-saved": {
+    "message": "Jeton enregistré sur ce PC. Laisse vide pour le garder."
+  },
+  "hosting.files.back": {
+    "message": "Retour"
+  },
   "hosting.files.cancel": {
     "message": "Annuler"
   },
@@ -4462,6 +4501,15 @@
   },
   "hosting.settings.saved": {
     "message": "Enregistré"
+  },
+  "hosting.settings.subdomain.description": {
+    "message": "Le début de l’adresse de ton serveur : vanille donne vanille.{domain}."
+  },
+  "hosting.settings.subdomain.no-domain": {
+    "message": "Configure d’abord ton domaine dans la page Héberger un serveur pour choisir une adresse personnalisée."
+  },
+  "hosting.settings.subdomain.title": {
+    "message": "Adresse personnalisée"
   },
   "hosting.settings.tab.general": {
     "message": "Général"
@@ -5389,6 +5437,9 @@
   },
   "app.skins.browse.source-note": {
     "message": "Les skins proviennent de laby.net. Clique sur un skin pour l'ajouter à ta bibliothèque."
+  },
+  "app.skins.browse.back": {
+    "message": "Retour"
   },
   "app.skins.browse.empty": {
     "message": "Aucun skin trouvé."

@@ -127,6 +127,11 @@ fn main() {
                         "render_skin_preview",
                         "render_skin_head",
                         "get_skin_ears",
+                        "browse_online_skins",
+                        "get_online_skin_preview",
+                        "import_online_skin",
+                        "get_library_skins",
+                        "remove_library_skin",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
@@ -335,6 +340,7 @@ fn main() {
                         "instance_share_refresh_locks",
                         "instance_export_mrpack",
                         "instance_get_pack_export_candidates",
+                        "instance_ensure_bedrock",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,
@@ -478,6 +484,8 @@ fn main() {
                 InlinedPlugin::new()
                     .commands(&[
                         "hosting_list",
+                        "hosting_get_domain",
+                        "hosting_set_domain",
                         "hosting_versions",
                         "hosting_create",
                         "hosting_delete",

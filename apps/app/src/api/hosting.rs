@@ -29,6 +29,8 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("hosting")
         .invoke_handler(tauri::generate_handler![
             hosting_list,
+            hosting_get_domain,
+            hosting_set_domain,
             hosting_versions,
             hosting_create,
             hosting_delete,
@@ -75,6 +77,10 @@ pub struct LocalServer {
     pub port: u16,
     #[serde(default = "default_memory_mb")]
     pub memory_mb: u32,
+    #[serde(default)]
+    pub subdomain: Option<String>,
+    #[serde(default)]
+    pub secret: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -85,9 +91,12 @@ pub struct HostingServerView {
     pub mc_version: String,
     pub port: u16,
     pub memory_mb: u32,
+    pub subdomain: Option<String>,
     pub running: bool,
     pub address: Option<String>,
     pub tunnel_error: Option<String>,
+    pub custom_address: Option<String>,
+    pub domain_error: Option<String>,
     pub icon: Option<String>,
 }
 
@@ -186,12 +195,461 @@ struct RunningServer {
     tunnel: Option<Child>,
     address: Arc<Mutex<Option<String>>>,
     tunnel_error: Arc<Mutex<Option<String>>>,
+    custom_address: Arc<Mutex<Option<String>>>,
+    domain_error: Arc<Mutex<Option<String>>>,
 }
 
 static RUNNING: LazyLock<Mutex<HashMap<String, RunningServer>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static LOGS: LazyLock<Mutex<HashMap<String, Arc<Mutex<Vec<String>>>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+const CLOUDFLARE_API: &str = "https://api.cloudflare.com/client/v4";
+const DEFAULT_DOMAIN: &str = "chorizo.dpdns.org";
+const DNS_WORKER_URL: &str = "https://ballant-dns.degreleo23-09e.workers.dev";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct DomainConfig {
+    #[serde(default)]
+    domain: Option<String>,
+    #[serde(default)]
+    api_token: Option<String>,
+    #[serde(default)]
+    zone_id: Option<String>,
+    #[serde(default)]
+    zone_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HostingDomainView {
+    pub domain: Option<String>,
+    pub token_set: bool,
+}
+
+async fn load_domain_config(root: &Path) -> DomainConfig {
+    let Ok(text) = tokio::fs::read_to_string(root.join("domain.json")).await else {
+        return DomainConfig::default();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+async fn save_domain_config(root: &Path, config: &DomainConfig) -> anyhow::Result<()> {
+    let path = root.join("domain.json");
+    tokio::fs::write(&path, serde_json::to_string_pretty(config)?).await?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+fn normalize_domain(input: &str) -> anyhow::Result<String> {
+    let trimmed = input.trim().trim_end_matches('.').to_ascii_lowercase();
+    let without_scheme = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(&trimmed);
+    let domain = without_scheme
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    let valid = domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.starts_with('-')
+        && !domain.ends_with('-')
+        && !domain.contains("..")
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-');
+    if !valid {
+        return Err(anyhow!(
+            "Domaine invalide : entre par exemple chorizo.dpdns.org"
+        ));
+    }
+    Ok(domain)
+}
+
+fn normalize_subdomain(input: &str) -> anyhow::Result<String> {
+    let subdomain = input.trim().to_ascii_lowercase();
+    let valid = !subdomain.is_empty()
+        && subdomain.len() <= 63
+        && !subdomain.starts_with('-')
+        && !subdomain.ends_with('-')
+        && subdomain
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if !valid {
+        return Err(anyhow!(
+            "Sous-domaine invalide : lettres minuscules, chiffres et tirets seulement (63 caractères maximum)."
+        ));
+    }
+    Ok(subdomain)
+}
+
+fn slugify_subdomain(name: &str) -> String {
+    let mut out = String::new();
+    for character in name.chars() {
+        let lower = character.to_ascii_lowercase();
+        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
+            out.push(lower);
+        } else if matches!(character, ' ' | '-' | '_' | '.')
+            && !out.is_empty()
+            && !out.ends_with('-')
+        {
+            out.push('-');
+        }
+    }
+    let cleaned: String = out
+        .trim_matches('-')
+        .chars()
+        .take(63)
+        .collect::<String>()
+        .trim_end_matches('-')
+        .to_string();
+    if cleaned.is_empty() {
+        "serveur".to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn unique_subdomain(base: &str, servers: &[LocalServer], except_id: Option<&str>) -> String {
+    let taken = |candidate: &str| {
+        servers.iter().any(|server| {
+            if except_id.is_some_and(|id| server.id == id) {
+                return false;
+            }
+            server.subdomain.as_deref() == Some(candidate)
+        })
+    };
+    if !taken(base) {
+        return base.to_string();
+    }
+    for number in 2..1000 {
+        let suffix = format!("-{number}");
+        let stem: String = base.chars().take(63 - suffix.len()).collect();
+        let candidate = format!("{stem}{suffix}");
+        if !taken(&candidate) {
+            return candidate;
+        }
+    }
+    base.to_string()
+}
+
+fn generate_secret() -> String {
+    format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    )
+}
+
+async fn ensure_server_identity(server: &mut LocalServer) -> anyhow::Result<()> {
+    if server.subdomain.is_some() && server.secret.is_some() {
+        return Ok(());
+    }
+    let root = root_dir().await?;
+    let mut servers = load_servers(&root).await;
+    let Some(index) = servers.iter().position(|entry| entry.id == server.id) else {
+        return Ok(());
+    };
+    if servers[index].subdomain.is_none() {
+        let base = slugify_subdomain(&servers[index].name);
+        servers[index].subdomain = Some(unique_subdomain(&base, &servers, Some(&server.id)));
+    }
+    if servers[index].secret.is_none() {
+        servers[index].secret = Some(generate_secret());
+    }
+    *server = servers[index].clone();
+    save_servers(&root, &servers).await?;
+    Ok(())
+}
+
+async fn dns_worker_request(
+    method: reqwest::Method,
+    url: &str,
+    body: Option<Value>,
+) -> anyhow::Result<Value> {
+    let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
+    let mut request = client
+        .request(method, url)
+        .header(reqwest::header::ACCEPT, "application/json");
+    if let Some(body) = body {
+        request = request
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.to_string());
+    }
+    let response = request.send().await.context("Relais DNS injoignable")?;
+    let status = response.status();
+    let text = response.text().await?;
+    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if !status.is_success() {
+        let message = value["error"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("erreur HTTP {}", status.as_u16()));
+        return Err(anyhow!("{message}"));
+    }
+    Ok(value)
+}
+
+async fn cf_api(
+    token: &str,
+    method: reqwest::Method,
+    url: &str,
+    body: Option<Value>,
+) -> anyhow::Result<Value> {
+    let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
+    let mut request = client
+        .request(method, url)
+        .bearer_auth(token)
+        .header(reqwest::header::ACCEPT, "application/json");
+    if let Some(body) = body {
+        request = request
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.to_string());
+    }
+    let response = request.send().await.context("Cloudflare injoignable")?;
+    let status = response.status();
+    let text = response.text().await?;
+    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if value["success"].as_bool() != Some(true) {
+        let message = value["errors"]
+            .as_array()
+            .and_then(|errors| errors.first())
+            .and_then(|error| error["message"].as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("erreur HTTP {status}"));
+        return Err(anyhow!("Cloudflare : {message}"));
+    }
+    Ok(value["result"].clone())
+}
+
+async fn resolve_zone(token: &str, domain: &str) -> anyhow::Result<(String, String)> {
+    let labels: Vec<&str> = domain.split('.').collect();
+    for index in 0..labels.len().saturating_sub(1) {
+        let candidate = labels[index..].join(".");
+        let mut url = reqwest::Url::parse(&format!("{CLOUDFLARE_API}/zones"))?;
+        url.query_pairs_mut()
+            .append_pair("name", &candidate)
+            .append_pair("per_page", "50");
+        let zones = cf_api(token, reqwest::Method::GET, url.as_str(), None).await?;
+        let found = zones.as_array().and_then(|items| {
+            items.iter().find(|zone| {
+                zone["name"]
+                    .as_str()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(&candidate))
+            })
+        });
+        if let Some(zone) = found {
+            let id = zone["id"].as_str().unwrap_or_default().to_string();
+            let name = zone["name"].as_str().unwrap_or_default().to_string();
+            if !id.is_empty() {
+                return Ok((id, name));
+            }
+        }
+    }
+    Err(anyhow!(
+        "Zone Cloudflare introuvable pour {domain}. Vérifie le domaine et les droits du jeton (Zone:Read et DNS:Edit)."
+    ))
+}
+
+fn parse_host_port(address: &str) -> Option<(String, u16)> {
+    let (host, port) = address.rsplit_once(':')?;
+    let port = port.parse::<u16>().ok()?;
+    let host = host.trim_matches(|c| c == '[' || c == ']').to_string();
+    if host.is_empty() {
+        None
+    } else {
+        Some((host, port))
+    }
+}
+
+fn srv_record_names(subdomain: &str, domain: &str, zone_name: &str) -> (String, String, String) {
+    let zone_suffix = format!(".{zone_name}");
+    let fqdn = format!("_minecraft._tcp.{subdomain}.{domain}");
+    let record_name = fqdn
+        .strip_suffix(&zone_suffix)
+        .unwrap_or(&fqdn)
+        .to_string();
+    let srv_name = format!("{subdomain}.{domain}");
+    let srv_name = srv_name
+        .strip_suffix(&zone_suffix)
+        .unwrap_or(&srv_name)
+        .to_string();
+    (fqdn, record_name, srv_name)
+}
+
+async fn write_srv_record(
+    token: &str,
+    zone_id: &str,
+    zone_name: &str,
+    domain: &str,
+    subdomain: &str,
+    target_host: &str,
+    port: u16,
+) -> anyhow::Result<()> {
+    let (fqdn, record_name, srv_name) = srv_record_names(subdomain, domain, zone_name);
+    let body = serde_json::json!({
+        "type": "SRV",
+        "name": record_name,
+        "ttl": 60,
+        "data": {
+            "service": "_minecraft",
+            "proto": "_tcp",
+            "name": srv_name,
+            "priority": 0,
+            "weight": 5,
+            "port": port,
+            "target": target_host,
+        },
+    });
+    let mut url = reqwest::Url::parse(&format!("{CLOUDFLARE_API}/zones/{zone_id}/dns_records"))?;
+    url.query_pairs_mut()
+        .append_pair("type", "SRV")
+        .append_pair("name", &fqdn);
+    let existing = cf_api(token, reqwest::Method::GET, url.as_str(), None).await?;
+    if let Some(record) = existing.as_array().and_then(|items| items.first()) {
+        let id = record["id"].as_str().unwrap_or_default();
+        if !id.is_empty() {
+            return cf_api(
+                token,
+                reqwest::Method::PUT,
+                &format!("{CLOUDFLARE_API}/zones/{zone_id}/dns_records/{id}"),
+                Some(body),
+            )
+            .await
+            .map(|_| ());
+        }
+    }
+    cf_api(
+        token,
+        reqwest::Method::POST,
+        &format!("{CLOUDFLARE_API}/zones/{zone_id}/dns_records"),
+        Some(body),
+    )
+    .await
+    .map(|_| ())
+}
+
+async fn delete_srv_record(server: &LocalServer) {
+    let Some(subdomain) = server.subdomain.as_deref().filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let Ok(root) = root_dir().await else {
+        return;
+    };
+    let config = load_domain_config(&root).await;
+    if let (Some(domain), Some(token), Some(zone_id), Some(zone_name)) = (
+        config.domain,
+        config.api_token.filter(|token| !token.is_empty()),
+        config.zone_id,
+        config.zone_name,
+    ) {
+        let _ = zone_name;
+        let Ok(mut url) =
+            reqwest::Url::parse(&format!("{CLOUDFLARE_API}/zones/{zone_id}/dns_records"))
+        else {
+            return;
+        };
+        let fqdn = format!("_minecraft._tcp.{subdomain}.{domain}");
+        url.query_pairs_mut()
+            .append_pair("type", "SRV")
+            .append_pair("name", &fqdn);
+        let Ok(existing) = cf_api(&token, reqwest::Method::GET, url.as_str(), None).await else {
+            return;
+        };
+        if let Some(items) = existing.as_array() {
+            for record in items {
+                if let Some(id) = record["id"].as_str() {
+                    let url = format!("{CLOUDFLARE_API}/zones/{zone_id}/dns_records/{id}");
+                    let _ = cf_api(&token, reqwest::Method::DELETE, &url, None).await;
+                }
+            }
+        }
+        return;
+    }
+    let Some(secret) = server.secret.as_deref().filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let Ok(mut url) = reqwest::Url::parse(&format!("{DNS_WORKER_URL}/srv")) else {
+        return;
+    };
+    url.query_pairs_mut()
+        .append_pair("subdomain", subdomain)
+        .append_pair("secret", secret);
+    let _ = dns_worker_request(reqwest::Method::DELETE, url.as_str(), None).await;
+}
+
+async fn sync_srv_record(
+    server: &LocalServer,
+    tunnel_address: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let Ok(root) = root_dir().await else {
+        return (None, None);
+    };
+    let config = load_domain_config(&root).await;
+    let Some(subdomain) = server.subdomain.as_deref().filter(|s| !s.is_empty()) else {
+        return (None, None);
+    };
+    let Some(address) = tunnel_address else {
+        return (None, None);
+    };
+    let Some((target_host, port)) = parse_host_port(address) else {
+        return (None, Some("Adresse de tunnel illisible".to_string()));
+    };
+    if let (Some(domain), Some(token), Some(zone_id), Some(zone_name)) = (
+        config.domain.as_deref(),
+        config.api_token.as_deref().filter(|token| !token.is_empty()),
+        config.zone_id.as_deref(),
+        config.zone_name.as_deref(),
+    ) {
+        return match write_srv_record(
+            token,
+            zone_id,
+            zone_name,
+            domain,
+            subdomain,
+            &target_host,
+            port,
+        )
+        .await
+        {
+            Ok(()) => (Some(format!("{subdomain}.{domain}")), None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+    }
+    let domain = config
+        .domain
+        .unwrap_or_else(|| DEFAULT_DOMAIN.to_string());
+    if domain != DEFAULT_DOMAIN {
+        return (
+            None,
+            Some("Jeton API Cloudflare requis pour ce domaine.".to_string()),
+        );
+    }
+    let Some(secret) = server.secret.as_deref().filter(|s| !s.is_empty()) else {
+        return (None, Some("Secret du serveur manquant".to_string()));
+    };
+    let payload = serde_json::json!({
+        "subdomain": subdomain,
+        "target": target_host,
+        "port": port,
+        "secret": secret,
+    });
+    match dns_worker_request(
+        reqwest::Method::PUT,
+        &format!("{DNS_WORKER_URL}/srv"),
+        Some(payload),
+    )
+    .await
+    {
+        Ok(_) => (Some(format!("{subdomain}.{domain}")), None),
+        Err(error) => (None, Some(error.to_string())),
+    }
+}
 
 async fn root_dir() -> anyhow::Result<PathBuf> {
     let state = theseus::State::get().await?;
@@ -695,21 +1153,28 @@ async fn view_for(dir: &Path, server: LocalServer) -> HostingServerView {
             None => false,
         };
         let dead_entry = if dead { map.remove(&id) } else { None };
-        let handles = map
-            .get(&id)
-            .map(|entry| (entry.address.clone(), entry.tunnel_error.clone()));
+        let handles = map.get(&id).map(|entry| {
+            (
+                entry.address.clone(),
+                entry.tunnel_error.clone(),
+                entry.custom_address.clone(),
+                entry.domain_error.clone(),
+            )
+        });
         (dead_entry, handles)
     };
     if let Some(entry) = dead_entry {
         stop_entry(entry).await;
     }
-    let (running, address, tunnel_error) = match handles {
-        Some((address, tunnel_error)) => (
+    let (running, address, tunnel_error, custom_address, domain_error) = match handles {
+        Some((address, tunnel_error, custom_address, domain_error)) => (
             true,
             address.lock().await.clone(),
             tunnel_error.lock().await.clone(),
+            custom_address.lock().await.clone(),
+            domain_error.lock().await.clone(),
         ),
-        None => (false, None, None),
+        None => (false, None, None, None, None),
     };
     let icon = read_server_icon(dir).await;
     HostingServerView {
@@ -719,9 +1184,12 @@ async fn view_for(dir: &Path, server: LocalServer) -> HostingServerView {
         mc_version: server.mc_version,
         port: server.port,
         memory_mb: server.memory_mb,
+        subdomain: server.subdomain,
         running,
         address,
         tunnel_error,
+        custom_address,
+        domain_error,
         icon,
     }
 }
@@ -978,6 +1446,71 @@ async fn read_player_list(path: &Path) -> Vec<PlayerEntry> {
 }
 
 #[tauri::command]
+pub async fn hosting_get_domain() -> Result<HostingDomainView> {
+    let root = root_dir().await?;
+    let config = load_domain_config(&root).await;
+    Ok(HostingDomainView {
+        domain: Some(
+            config
+                .domain
+                .unwrap_or_else(|| DEFAULT_DOMAIN.to_string()),
+        ),
+        token_set: config
+            .api_token
+            .as_deref()
+            .is_some_and(|token| !token.is_empty()),
+    })
+}
+
+#[tauri::command]
+pub async fn hosting_set_domain(
+    domain: String,
+    api_token: Option<String>,
+) -> Result<HostingDomainView> {
+    let result: anyhow::Result<HostingDomainView> = async {
+        let root = root_dir().await?;
+        if domain.trim().is_empty() {
+            let config = DomainConfig::default();
+            save_domain_config(&root, &config).await?;
+            return Ok(HostingDomainView {
+                domain: None,
+                token_set: false,
+            });
+        }
+        let domain = normalize_domain(&domain)?;
+        let existing = load_domain_config(&root).await;
+        let token = api_token
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .or_else(|| existing.api_token.filter(|value| !value.is_empty()));
+        let config = match token {
+            Some(token) => {
+                let (zone_id, zone_name) = resolve_zone(&token, &domain).await?;
+                DomainConfig {
+                    domain: Some(domain),
+                    api_token: Some(token),
+                    zone_id: Some(zone_id),
+                    zone_name: Some(zone_name),
+                }
+            }
+            None if domain == DEFAULT_DOMAIN => DomainConfig {
+                domain: Some(domain),
+                ..DomainConfig::default()
+            },
+            None => return Err(anyhow!("Jeton API Cloudflare manquant").into()),
+        };
+        let token_set = config.api_token.is_some();
+        save_domain_config(&root, &config).await?;
+        Ok(HostingDomainView {
+            domain: config.domain,
+            token_set,
+        })
+    }
+    .await;
+    result.map_err(Into::into)
+}
+
+#[tauri::command]
 pub async fn hosting_list() -> Result<Vec<HostingServerView>> {
     let root = root_dir().await?;
     let servers = load_servers(&root).await;
@@ -1126,9 +1659,15 @@ pub async fn hosting_create(
         return Err(anyhow!("Le nom du serveur est vide").into());
     }
     let root = root_dir().await?;
+    let mut servers = load_servers(&root).await;
     let id = uuid::Uuid::new_v4().to_string();
     let dir = root.join("servers").join(&id);
     tokio::fs::create_dir_all(&dir).await?;
+    let subdomain = Some(unique_subdomain(
+        &slugify_subdomain(&name),
+        &servers,
+        None,
+    ));
     report_create_progress(&on_progress, "preparing");
 
     let result: anyhow::Result<LocalServer> = async {
@@ -1162,6 +1701,8 @@ pub async fn hosting_create(
             mc_version: mc_version.clone(),
             port,
             memory_mb: default_memory_mb(),
+            subdomain: subdomain.clone(),
+            secret: Some(generate_secret()),
         })
     }
     .await;
@@ -1174,7 +1715,6 @@ pub async fn hosting_create(
         }
     };
 
-    let mut servers = load_servers(&root).await;
     servers.push(server.clone());
     save_servers(&root, &servers).await?;
 
@@ -1183,7 +1723,8 @@ pub async fn hosting_create(
 
 #[tauri::command]
 pub async fn hosting_start(id: String) -> Result<HostingServerView> {
-    let (dir, server) = find_server(&id).await?;
+    let (dir, mut server) = find_server(&id).await?;
+    ensure_server_identity(&mut server).await?;
 
     let dead_entry = {
         let mut map = RUNNING.lock().await;
@@ -1256,6 +1797,8 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         }
     };
     wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
+    let (custom_address, domain_error) =
+        sync_srv_record(&server, address.lock().await.as_deref()).await;
 
     RUNNING.lock().await.insert(
         id.clone(),
@@ -1266,6 +1809,8 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
             tunnel,
             address: address.clone(),
             tunnel_error: tunnel_error.clone(),
+            custom_address: Arc::new(Mutex::new(custom_address)),
+            domain_error: Arc::new(Mutex::new(domain_error)),
         },
     );
 
@@ -1274,7 +1819,8 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
 
 #[tauri::command]
 pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
-    let (dir, server) = find_server(&id).await?;
+    let (dir, mut server) = find_server(&id).await?;
+    ensure_server_identity(&mut server).await?;
     let (address, tunnel_error, old_tunnel) = {
         let mut map = RUNNING.lock().await;
         let Some(entry) = map.get_mut(&id) else {
@@ -1297,11 +1843,16 @@ pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
         }
     };
     wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
-    let mut map = RUNNING.lock().await;
-    if let Some(entry) = map.get_mut(&id) {
-        entry.tunnel = tunnel.take();
+    let (custom_address, domain_error) =
+        sync_srv_record(&server, address.lock().await.as_deref()).await;
+    {
+        let mut map = RUNNING.lock().await;
+        if let Some(entry) = map.get_mut(&id) {
+            entry.tunnel = tunnel.take();
+            entry.custom_address = Arc::new(Mutex::new(custom_address));
+            entry.domain_error = Arc::new(Mutex::new(domain_error));
+        }
     }
-    drop(map);
     if let Some(mut child) = tunnel {
         let _ = child.kill().await;
         let _ = child.wait().await;
@@ -1311,11 +1862,12 @@ pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
 
 #[tauri::command]
 pub async fn hosting_stop(id: String) -> Result<HostingServerView> {
+    let (dir, server) = find_server(&id).await?;
     let entry = RUNNING.lock().await.remove(&id);
     if let Some(entry) = entry {
         stop_entry(entry).await;
     }
-    let (dir, server) = find_server(&id).await?;
+    delete_srv_record(&server).await;
     Ok(view_for(&dir, server).await)
 }
 
@@ -1326,19 +1878,56 @@ pub async fn hosting_status(id: String) -> Result<HostingServerView> {
 }
 
 #[tauri::command]
-pub async fn hosting_update_settings(id: String, memory_mb: u32) -> Result<HostingServerView> {
+pub async fn hosting_update_settings(
+    id: String,
+    memory_mb: u32,
+    subdomain: Option<String>,
+) -> Result<HostingServerView> {
     if !(512..=262_144).contains(&memory_mb) {
         return Err(anyhow!("RAM invalide : choisis entre 512 Mo et 256 Go").into());
     }
     let root = root_dir().await?;
     let mut servers = load_servers(&root).await;
-    let server = servers
-        .iter_mut()
-        .find(|s| s.id == id)
+    let index = servers
+        .iter()
+        .position(|s| s.id == id)
         .ok_or_else(|| anyhow!("Serveur introuvable"))?;
-    server.memory_mb = memory_mb;
-    let updated = server.clone();
+    let previous = servers[index].clone();
+    let next_subdomain = match subdomain {
+        Some(value) if value.trim().is_empty() => None,
+        Some(value) => {
+            let normalized = normalize_subdomain(&value)?;
+            Some(unique_subdomain(&normalized, &servers, Some(&id)))
+        }
+        None => previous.subdomain.clone(),
+    };
+    servers[index].memory_mb = memory_mb;
+    servers[index].subdomain = next_subdomain;
+    if servers[index].secret.is_none() {
+        servers[index].secret = Some(generate_secret());
+    }
+    let updated = servers[index].clone();
     save_servers(&root, &servers).await?;
+    if previous.subdomain != updated.subdomain {
+        let address_arc = {
+            let map = RUNNING.lock().await;
+            map.get(&id).map(|entry| entry.address.clone())
+        };
+        let address = match address_arc {
+            Some(arc) => arc.lock().await.clone(),
+            None => None,
+        };
+        delete_srv_record(&previous).await;
+        if address.is_some() {
+            let (custom_address, domain_error) =
+                sync_srv_record(&updated, address.as_deref()).await;
+            let mut map = RUNNING.lock().await;
+            if let Some(entry) = map.get_mut(&id) {
+                entry.custom_address = Arc::new(Mutex::new(custom_address));
+                entry.domain_error = Arc::new(Mutex::new(domain_error));
+            }
+        }
+    }
     let dir = root.join("servers").join(&id);
     Ok(view_for(&dir, updated).await)
 }
@@ -1430,11 +2019,12 @@ async fn remove_server_dir(dir: &Path) -> anyhow::Result<()> {
 
 #[tauri::command]
 pub async fn hosting_delete(id: String) -> Result<()> {
-    let (dir, _) = find_server(&id).await?;
+    let (dir, server) = find_server(&id).await?;
     let entry = RUNNING.lock().await.remove(&id);
     if let Some(entry) = entry {
         stop_entry(entry).await;
     }
+    delete_srv_record(&server).await;
     remove_server_dir(&dir).await?;
     let root = root_dir().await?;
     let mut servers = load_servers(&root).await;

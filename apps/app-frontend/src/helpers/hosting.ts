@@ -13,10 +13,18 @@ export type HostingServer = {
 	mc_version: string
 	port: number
 	memory_mb: number
+	subdomain: string | null
 	running: boolean
 	address: string | null
 	tunnel_error: string | null
+	custom_address: string | null
+	domain_error: string | null
 	icon: string | null
+}
+
+export type HostingDomain = {
+	domain: string | null
+	token_set: boolean
 }
 
 export type HostingFileEntry = {
@@ -152,10 +160,26 @@ export async function hostingStatus(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_status', { id })
 }
 
-export async function hostingUpdateSettings(id: string, memoryMb: number): Promise<HostingServer> {
+export async function hostingGetDomain(): Promise<HostingDomain> {
+	return await invoke<HostingDomain>('plugin:hosting|hosting_get_domain')
+}
+
+export async function hostingSetDomain(
+	domain: string,
+	apiToken: string | null,
+): Promise<HostingDomain> {
+	return await invoke<HostingDomain>('plugin:hosting|hosting_set_domain', { domain, apiToken })
+}
+
+export async function hostingUpdateSettings(
+	id: string,
+	memoryMb: number,
+	subdomain?: string | null,
+): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_update_settings', {
 		id,
 		memoryMb,
+		subdomain: subdomain ?? null,
 	})
 }
 

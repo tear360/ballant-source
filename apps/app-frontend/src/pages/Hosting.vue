@@ -3,6 +3,7 @@ import {
 	CheckIcon,
 	ChevronDownIcon,
 	CopyIcon,
+	GlobeIcon,
 	PlayIcon,
 	PlusIcon,
 	ServerStackIcon,
@@ -30,8 +31,10 @@ import {
 	hostingCreate,
 	type HostingCreateProgress,
 	hostingDelete,
+	hostingGetDomain,
 	hostingList,
 	type HostingServer,
+	hostingSetDomain,
 	hostingStart,
 	hostingStop,
 	hostingVersions,
@@ -114,6 +117,42 @@ const messages = defineMessages({
 		defaultMessage:
 			'La création télécharge les fichiers du serveur Minecraft. Forge, Fabric et Spigot nécessitent aussi Java; le launcher l’installe si la version requise manque.',
 	},
+	domainButton: { id: 'hosting.domain.button', defaultMessage: 'Domaine' },
+	domainTitle: { id: 'hosting.domain.title', defaultMessage: 'Domaine personnalisé' },
+	domainDescription: {
+		id: 'hosting.domain.description',
+		defaultMessage:
+			'Chaque serveur obtient une adresse comme vanille.chorizo.dpdns.org. Le launcher crée et met à jour l’enregistrement DNS tout seul.',
+	},
+	domainLabel: { id: 'hosting.domain.label', defaultMessage: 'Domaine' },
+	domainPlaceholder: {
+		id: 'hosting.domain.placeholder',
+		defaultMessage: 'chorizo.dpdns.org',
+	},
+	domainTokenLabel: {
+		id: 'hosting.domain.token-label',
+		defaultMessage: 'Jeton API Cloudflare',
+	},
+	domainTokenPlaceholder: {
+		id: 'hosting.domain.token-placeholder',
+		defaultMessage: 'Aucun jeton nécessaire (géré automatiquement)',
+	},
+	domainTokenSaved: {
+		id: 'hosting.domain.token-saved',
+		defaultMessage: 'Jeton enregistré sur ce PC. Laisse vide pour le garder.',
+	},
+	domainTokenHelp: {
+		id: 'hosting.domain.token-help',
+		defaultMessage:
+			'Le domaine chorizo.dpdns.org est géré par un relais partagé : aucun jeton n’est nécessaire. Remplis le jeton seulement pour utiliser un autre domaine. Le jeton reste sur ce PC et n’est jamais envoyé aux joueurs.',
+	},
+	domainInfo: {
+		id: 'hosting.domain.info',
+		defaultMessage:
+			'Les joueurs Java se connectent avec l’adresse personnalisée. Bedrock garde l’adresse du tunnel.',
+	},
+	domainSave: { id: 'hosting.domain.save', defaultMessage: 'Enregistrer' },
+	domainSaved: { id: 'hosting.domain.saved', defaultMessage: 'Domaine enregistré' },
 })
 
 const breadcrumb = useRootBreadcrumb({
@@ -141,6 +180,14 @@ const busyId = ref<string | null>(null)
 const copiedId = ref<string | null>(null)
 const deleteModal = ref<InstanceType<typeof DeleteServerModal> | null>(null)
 const serverToDelete = ref<HostingServer | null>(null)
+const domainModal = ref<InstanceType<typeof NewModal>>()
+const domain = ref<string | null>(null)
+const tokenSet = ref(false)
+const domainInput = ref('')
+const tokenInput = ref('')
+const savingDomain = ref(false)
+const domainError = ref('')
+const domainSaved = ref(false)
 
 const softwareOptions = [
 	{ value: 'vanilla', label: 'Vanilla' },
@@ -311,10 +358,51 @@ async function confirmDeleteServer() {
 	}
 }
 
-async function copyAddress(server: HostingServer) {
-	if (!server.address) return
+function addressFor(server: HostingServer): string | null {
+	return server.custom_address ?? server.address
+}
+
+async function loadDomain() {
 	try {
-		await navigator.clipboard.writeText(server.address)
+		const current = await hostingGetDomain()
+		domain.value = current.domain
+		tokenSet.value = current.token_set
+	} catch (e) {
+		console.error('hosting_get_domain failed', e)
+	}
+}
+
+function openDomain() {
+	domainError.value = ''
+	domainSaved.value = false
+	domainInput.value = domain.value ?? ''
+	tokenInput.value = ''
+	domainModal.value?.show()
+}
+
+async function saveDomain() {
+	if (savingDomain.value) return
+	domainError.value = ''
+	savingDomain.value = true
+	try {
+		const updated = await hostingSetDomain(domainInput.value, tokenInput.value.trim() || null)
+		domain.value = updated.domain
+		tokenSet.value = updated.token_set
+		tokenInput.value = ''
+		domainSaved.value = true
+		await refresh()
+	} catch (e) {
+		domainError.value = cleanError(e)
+	} finally {
+		savingDomain.value = false
+	}
+}
+
+async function copyAddress(server: HostingServer) {
+	const address = addressFor(server)
+	if (!address) return
+	try {
+		await navigator.clipboard.writeText(address)
 		copiedId.value = server.id
 		setTimeout(() => {
 			if (copiedId.value === server.id) copiedId.value = null
@@ -332,6 +420,7 @@ let refreshTimer: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
 	void refresh()
+	void loadDomain()
 	refreshTimer = setInterval(refresh, 3000)
 })
 
@@ -355,10 +444,16 @@ onUnmounted(() => {
 						<p class="m-0 text-secondary">{{ formatMessage(messages.subtitle) }}</p>
 					</div>
 				</div>
-				<Button type="colored" color="brand" @click="openCreate">
-					<PlusIcon />
-					{{ formatMessage(messages.create) }}
-				</Button>
+				<div class="flex flex-wrap items-center gap-2">
+					<Button type="outlined" @click="openDomain">
+						<GlobeIcon />
+						{{ formatMessage(messages.domainButton) }}
+					</Button>
+					<Button type="colored" color="brand" @click="openCreate">
+						<PlusIcon />
+						{{ formatMessage(messages.create) }}
+					</Button>
+				</div>
 			</div>
 
 			<Admonition v-if="errorText" type="critical" class="shadow-none">
@@ -427,11 +522,11 @@ onUnmounted(() => {
 							</code>
 							<span
 								class="text-xs"
-								:class="server.tunnel_error ? 'text-red' : 'text-secondary'"
-								:title="server.tunnel_error ?? undefined"
+								:class="server.tunnel_error || server.domain_error ? 'text-red' : 'text-secondary'"
+								:title="server.tunnel_error ?? server.domain_error ?? undefined"
 							>
 								{{
-									server.address ??
+									addressFor(server) ??
 									(server.running
 										? server.tunnel_error
 											? formatMessage(messages.tunnelUnavailable)
@@ -467,7 +562,7 @@ onUnmounted(() => {
 							{{ formatMessage(messages.stop) }}
 						</Button>
 						<Button
-							v-if="server.running && server.address"
+							v-if="server.running && addressFor(server)"
 							type="outlined"
 							size="sm"
 							@click="copyAddress(server)"
@@ -584,6 +679,61 @@ onUnmounted(() => {
 						@click="createServer"
 					>
 						{{ formatMessage(creating ? messages.creating : messages.submit) }}
+					</Button>
+				</div>
+			</div>
+		</NewModal>
+		<NewModal ref="domainModal" :header="formatMessage(messages.domainTitle)" max-width="560px">
+			<div class="flex flex-col gap-4">
+				<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.domainDescription) }}</p>
+				<label class="flex flex-col gap-1.5">
+					<span class="font-semibold text-contrast">{{ formatMessage(messages.domainLabel) }}</span>
+					<Input
+						v-model="domainInput"
+						:placeholder="formatMessage(messages.domainPlaceholder)"
+						autocomplete="off"
+					/>
+				</label>
+				<label class="flex flex-col gap-1.5">
+					<span class="font-semibold text-contrast">
+						{{ formatMessage(messages.domainTokenLabel) }}
+					</span>
+					<Input
+						v-model="tokenInput"
+						type="password"
+						:placeholder="
+							tokenSet
+								? formatMessage(messages.domainTokenSaved)
+								: formatMessage(messages.domainTokenPlaceholder)
+						"
+						autocomplete="off"
+					/>
+				</label>
+				<Admonition type="info" class="shadow-none">
+					{{ formatMessage(messages.domainTokenHelp) }}
+				</Admonition>
+				<Admonition type="info" class="shadow-none">
+					{{ formatMessage(messages.domainInfo) }}
+				</Admonition>
+				<Admonition v-if="domainError" type="critical" class="shadow-none">
+					{{ domainError }}
+				</Admonition>
+				<div class="flex items-center justify-end gap-2">
+					<span v-if="domainSaved" class="mr-auto flex items-center gap-1 text-sm text-green">
+						<CheckIcon class="size-4" />
+						{{ formatMessage(messages.domainSaved) }}
+					</span>
+					<Button type="quiet" @click="domainModal?.hide()">
+						{{ formatMessage(messages.cancel) }}
+					</Button>
+					<Button
+						type="colored"
+						color="brand"
+						:loading="savingDomain"
+						:disabled="savingDomain"
+						@click="saveDomain"
+					>
+						{{ formatMessage(messages.domainSave) }}
 					</Button>
 				</div>
 			</div>

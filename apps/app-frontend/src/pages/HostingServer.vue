@@ -63,6 +63,7 @@ import {
 	hostingDeletePath,
 	type HostingFileEntry,
 	hostingFiles,
+	hostingGetDomain,
 	hostingInstallProject,
 	hostingLogs,
 	type HostingPlayers,
@@ -134,6 +135,7 @@ const messages = defineMessages({
 	filesUp: { id: 'hosting.files.up', defaultMessage: 'Dossier parent' },
 	filesSave: { id: 'hosting.files.save', defaultMessage: 'Enregistrer' },
 	filesSaved: { id: 'hosting.files.saved', defaultMessage: 'Enregistré' },
+	filesBack: { id: 'hosting.files.back', defaultMessage: 'Retour' },
 	filesClose: { id: 'hosting.files.close', defaultMessage: 'Fermer' },
 	filesEditHint: {
 		id: 'hosting.files.edit-hint',
@@ -271,6 +273,19 @@ const messages = defineMessages({
 	settingsMemoryRestart: {
 		id: 'hosting.settings.memory.restart',
 		defaultMessage: 'Redémarre le serveur pour appliquer la nouvelle RAM.',
+	},
+	settingsSubdomainTitle: {
+		id: 'hosting.settings.subdomain.title',
+		defaultMessage: 'Adresse personnalisée',
+	},
+	settingsSubdomainDescription: {
+		id: 'hosting.settings.subdomain.description',
+		defaultMessage: 'Le début de l’adresse de ton serveur : vanille donne vanille.{domain}.',
+	},
+	settingsSubdomainNoDomain: {
+		id: 'hosting.settings.subdomain.no-domain',
+		defaultMessage:
+			'Configure d’abord ton domaine dans la page Héberger un serveur pour choisir une adresse personnalisée.',
 	},
 	settingsSave: { id: 'hosting.settings.save', defaultMessage: 'Enregistrer' },
 	settingsSaved: { id: 'hosting.settings.saved', defaultMessage: 'Enregistré' },
@@ -502,9 +517,10 @@ async function confirmDeleteServer() {
 }
 
 async function copyAddress() {
-	if (!server.value?.address) return
+	const address = server.value?.custom_address ?? server.value?.address
+	if (!address) return
 	try {
-		await navigator.clipboard.writeText(server.value.address)
+		await navigator.clipboard.writeText(address)
 		copying.value = true
 		setTimeout(() => (copying.value = false), 2000)
 	} catch (e) {
@@ -524,6 +540,10 @@ const settingsError = ref('')
 const memoryMb = ref(2048)
 const savingMemory = ref(false)
 const memorySaved = ref(false)
+const subdomain = ref('')
+const domainSuffix = ref<string | null>(null)
+const savingSubdomain = ref(false)
+const subdomainSaved = ref(false)
 const savingIcon = ref(false)
 const propertiesLoading = ref(false)
 const propertiesSaving = ref(false)
@@ -564,6 +584,10 @@ const propertiesForm = reactive({
 
 watch(memoryMb, () => {
 	memorySaved.value = false
+})
+
+watch(subdomain, () => {
+	subdomainSaved.value = false
 })
 
 function formatDifficulty(value: Difficulty): string {
@@ -765,6 +789,32 @@ async function saveMemory() {
 	}
 }
 
+async function loadHostingDomain() {
+	try {
+		const current = await hostingGetDomain()
+		domainSuffix.value = current.domain
+	} catch (e) {
+		console.error('hosting_get_domain failed', e)
+	}
+}
+
+async function saveSubdomain() {
+	const current = server.value
+	if (!current || savingSubdomain.value) return
+	settingsError.value = ''
+	savingSubdomain.value = true
+	try {
+		const updated = await hostingUpdateSettings(current.id, current.memory_mb, subdomain.value)
+		server.value = updated
+		subdomain.value = updated.subdomain ?? ''
+		subdomainSaved.value = true
+	} catch (e) {
+		settingsError.value = cleanError(e)
+	} finally {
+		savingSubdomain.value = false
+	}
+}
+
 async function pickServerIcon() {
 	const current = server.value
 	if (!current || savingIcon.value) return
@@ -804,8 +854,11 @@ function openSettings() {
 	settingsError.value = ''
 	memoryMb.value = current.memory_mb || 2048
 	memorySaved.value = false
+	subdomain.value = current.subdomain ?? ''
+	subdomainSaved.value = false
 	propertiesSaved.value = false
 	settingsModal.value?.show()
+	void loadHostingDomain()
 	void loadServerProperties()
 }
 
@@ -943,6 +996,12 @@ async function openEntry(entry: HostingFileEntry) {
 	} catch (e) {
 		error.value = cleanError(e)
 	}
+}
+
+async function closeEditor() {
+	editingFile.value = null
+	savedFile.value = false
+	await loadFiles()
 }
 
 async function saveFile() {
@@ -1283,6 +1342,7 @@ watch(
 )
 
 onMounted(async () => {
+	void loadHostingDomain()
 	await refreshStatus()
 	await loadLogs()
 	statusTimer = setInterval(refreshStatus, 3000)
@@ -1403,6 +1463,56 @@ onUnmounted(() => {
 						<Admonition type="info" class="shadow-none">
 							{{ formatMessage(messages.settingsMemoryRestart) }}
 						</Admonition>
+					</section>
+
+					<div class="h-px bg-surface-5" />
+
+					<section class="flex flex-col gap-3">
+						<div>
+							<h2 class="m-0 text-lg font-semibold text-contrast">
+								{{ formatMessage(messages.settingsSubdomainTitle) }}
+							</h2>
+							<p class="m-0 mt-1 text-sm text-secondary">
+								{{
+									domainSuffix
+										? formatMessage(messages.settingsSubdomainDescription, {
+												domain: domainSuffix,
+											})
+										: formatMessage(messages.settingsSubdomainNoDomain)
+								}}
+							</p>
+						</div>
+						<template v-if="domainSuffix">
+							<div class="flex flex-wrap items-center gap-2">
+								<Input
+									v-model="subdomain"
+									class="min-w-0 flex-1"
+									:placeholder="server.subdomain ?? ''"
+									maxlength="63"
+									autocomplete="off"
+								/>
+								<span class="font-mono text-sm text-secondary">.{{ domainSuffix }}</span>
+							</div>
+							<p v-if="subdomain.trim()" class="m-0 font-mono text-sm text-contrast">
+								{{ subdomain.trim().toLowerCase() }}.{{ domainSuffix }}
+							</p>
+							<div class="flex items-center gap-3">
+								<Button
+									type="colored"
+									color="brand"
+									:loading="savingSubdomain"
+									:disabled="savingSubdomain || subdomain === (server.subdomain ?? '')"
+									@click="saveSubdomain"
+								>
+									<SaveIcon v-if="!savingSubdomain" />
+									{{ formatMessage(messages.settingsSave) }}
+								</Button>
+								<span v-if="subdomainSaved" class="flex items-center gap-1 text-sm text-green">
+									<CheckIcon class="size-4" />
+									{{ formatMessage(messages.settingsSaved) }}
+								</span>
+							</div>
+						</template>
 					</section>
 				</template>
 
@@ -1822,15 +1932,26 @@ onUnmounted(() => {
 					<div class="text-xs font-semibold uppercase tracking-wide text-secondary">
 						{{ formatMessage(messages.address) }}
 					</div>
-					<div v-if="server.address" class="mt-2 flex items-center justify-between gap-2">
-						<code class="min-w-0 select-all break-all font-mono text-base text-contrast">
-							{{ server.address }}
+					<div v-if="server.custom_address || server.address" class="mt-2 flex flex-col gap-2">
+						<div class="flex items-center justify-between gap-2">
+							<code class="min-w-0 select-all break-all font-mono text-base text-contrast">
+								{{ server.custom_address ?? server.address }}
+							</code>
+							<Button type="outlined" size="sm" @click="copyAddress">
+								<CheckIcon v-if="copying" class="text-green" />
+								<CopyIcon v-else />
+								{{ formatMessage(copying ? messages.copied : messages.copy) }}
+							</Button>
+						</div>
+						<code
+							v-if="server.custom_address && server.address"
+							class="block select-all break-all font-mono text-xs text-secondary"
+						>
+							tunnel : {{ server.address }}
 						</code>
-						<Button type="outlined" size="sm" @click="copyAddress">
-							<CheckIcon v-if="copying" class="text-green" />
-							<CopyIcon v-else />
-							{{ formatMessage(copying ? messages.copied : messages.copy) }}
-						</Button>
+						<p v-if="server.domain_error" class="m-0 break-words text-sm text-red">
+							{{ server.domain_error }}
+						</p>
 					</div>
 					<div
 						v-else-if="server.tunnel_error"
@@ -1906,141 +2027,143 @@ onUnmounted(() => {
 
 			<!-- Files -->
 			<div v-else-if="tab === 1" class="flex flex-col gap-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div class="flex min-w-0 flex-wrap items-center gap-1 text-sm text-secondary">
-						<button
-							type="button"
-							class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
-							@click="navigateToPath(-1)"
-						>
-							{{ formatMessage(messages.filesRoot) }}
-						</button>
-						<template v-for="(part, index) in pathSegments" :key="index">
-							<span>/</span>
-							<button
-								type="button"
-								class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
-								@click="navigateToPath(index)"
-							>
-								{{ part }}
-							</button>
-						</template>
-					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						<Button type="outlined" size="sm" @click="loadFiles">
-							<RefreshCwIcon />
-							{{ formatMessage(messages.filesRefresh) }}
-						</Button>
-						<Button
-							type="outlined"
-							size="sm"
-							:disabled="filesBusy"
-							@click="openCreateItem('folder')"
-						>
-							<FolderIcon />
-							{{ formatMessage(messages.filesNewFolder) }}
-						</Button>
-						<Button type="outlined" size="sm" :disabled="filesBusy" @click="openCreateItem('file')">
-							<FilePlusIcon />
-							{{ formatMessage(messages.filesNewFile) }}
-						</Button>
-						<Button
-							type="colored"
-							color="brand"
-							size="sm"
-							:loading="filesBusy"
-							@click="uploadFiles"
-						>
-							<UploadIcon v-if="!filesBusy" />
-							{{ formatMessage(filesBusy ? messages.filesUploading : messages.filesUpload) }}
-						</Button>
-					</div>
-				</div>
-
-				<div class="overflow-hidden rounded-2xl border border-surface-4 bg-bg-raised shadow-card">
-					<button
-						v-if="relPath"
-						type="button"
-						class="flex w-full cursor-pointer items-center gap-2 border-0 border-b border-surface-4 bg-transparent px-4 py-2.5 text-left text-sm font-medium text-secondary transition-colors hover:bg-button-bg"
-						@click="goUp"
-					>
-						<FolderIcon class="size-4" />
-						{{ formatMessage(messages.filesUp) }}
-					</button>
-					<div v-if="!entries.length" class="p-6 text-center text-sm text-secondary">
-						{{ formatMessage(messages.filesEmpty) }}
-					</div>
-					<div
-						v-for="entry in entries"
-						:key="entry.name"
-						class="flex items-center gap-3 border-0 border-b border-surface-4 px-4 py-2.5 last:border-b-0 transition-colors hover:bg-button-bg"
-					>
-						<button
-							type="button"
-							class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-contrast"
-							@click="openEntry(entry)"
-						>
-							<FolderIcon v-if="entry.is_dir" class="size-4 shrink-0 text-brand" />
-							<FileTextIcon v-else class="size-4 shrink-0 text-secondary" />
-							<span class="truncate font-medium" :class="{ 'font-semibold': entry.is_dir }">
-								{{ entry.name }}
-							</span>
-							<span v-if="!entry.is_dir" class="ml-auto shrink-0 text-xs text-secondary">
-								{{ formatFileSize(entry.size) }}
-							</span>
-						</button>
-						<IconButton
-							type="quiet"
-							size="sm"
-							:label="formatMessage(messages.filesRename)"
-							@click="openRename(entry)"
-						>
-							<PencilIcon class="size-4" />
-						</IconButton>
-						<IconButton
-							type="quiet"
-							color="red"
-							size="sm"
-							:label="formatMessage(messages.remove)"
-							@click="proposeDeleteEntry(entry)"
-						>
-							<TrashIcon class="size-4" />
-						</IconButton>
-					</div>
-				</div>
-
 				<div
 					v-if="editingFile"
-					class="flex flex-col gap-3 rounded-2xl border border-surface-4 bg-bg-raised p-4 shadow-card"
+					class="flex min-h-[32rem] flex-1 flex-col gap-3 rounded-2xl border border-surface-4 bg-bg-raised p-4 shadow-card"
 				>
-					<div class="flex items-center justify-between gap-2">
-						<code class="truncate font-mono text-sm text-contrast">{{ editingFile }}</code>
-						<div class="flex items-center gap-2">
-							<Button
-								type="colored"
-								color="brand"
-								size="sm"
-								:loading="savingFile"
-								@click="saveFile"
-							>
-								<CheckIcon v-if="savedFile" />
-								<SaveIcon v-else />
-								{{ formatMessage(savedFile ? messages.filesSaved : messages.filesSave) }}
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<div class="flex min-w-0 items-center gap-2">
+							<Button type="outlined" size="sm" @click="closeEditor">
+								<ArrowLeftIcon />
+								{{ formatMessage(messages.filesBack) }}
 							</Button>
-							<Button type="quiet" size="sm" @click="editingFile = null">
-								{{ formatMessage(messages.filesClose) }}
-							</Button>
+							<code class="truncate font-mono text-sm text-contrast">{{ editingFile }}</code>
 						</div>
+						<Button type="colored" color="brand" size="sm" :loading="savingFile" @click="saveFile">
+							<CheckIcon v-if="savedFile" />
+							<SaveIcon v-else />
+							{{ formatMessage(savedFile ? messages.filesSaved : messages.filesSave) }}
+						</Button>
 					</div>
 					<textarea
 						v-model="editorContent"
 						spellcheck="false"
-						class="min-h-[22rem] w-full resize-y rounded-xl border border-surface-4 bg-surface-2 -2 p-3 font-mono text-sm text-contrast outline-none transition-colors focus:border-brand"
+						class="min-h-[28rem] w-full flex-1 resize-y rounded-xl border border-surface-4 bg-surface-2 -2 p-3 font-mono text-sm text-contrast outline-none transition-colors focus:border-brand"
 					/>
 				</div>
-				<p v-else class="m-0 text-sm text-secondary">
-					{{ formatMessage(messages.filesEditHint) }}
-				</p>
+
+				<template v-else>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<div class="flex min-w-0 flex-wrap items-center gap-1 text-sm text-secondary">
+							<button
+								type="button"
+								class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
+								@click="navigateToPath(-1)"
+							>
+								{{ formatMessage(messages.filesRoot) }}
+							</button>
+							<template v-for="(part, index) in pathSegments" :key="index">
+								<span>/</span>
+								<button
+									type="button"
+									class="cursor-pointer rounded-lg px-2 py-1 font-semibold text-contrast transition-colors hover:bg-button-bg"
+									@click="navigateToPath(index)"
+								>
+									{{ part }}
+								</button>
+							</template>
+						</div>
+						<div class="flex flex-wrap items-center gap-2">
+							<Button type="outlined" size="sm" @click="loadFiles">
+								<RefreshCwIcon />
+								{{ formatMessage(messages.filesRefresh) }}
+							</Button>
+							<Button
+								type="outlined"
+								size="sm"
+								:disabled="filesBusy"
+								@click="openCreateItem('folder')"
+							>
+								<FolderIcon />
+								{{ formatMessage(messages.filesNewFolder) }}
+							</Button>
+							<Button
+								type="outlined"
+								size="sm"
+								:disabled="filesBusy"
+								@click="openCreateItem('file')"
+							>
+								<FilePlusIcon />
+								{{ formatMessage(messages.filesNewFile) }}
+							</Button>
+							<Button
+								type="colored"
+								color="brand"
+								size="sm"
+								:loading="filesBusy"
+								@click="uploadFiles"
+							>
+								<UploadIcon v-if="!filesBusy" />
+								{{ formatMessage(filesBusy ? messages.filesUploading : messages.filesUpload) }}
+							</Button>
+						</div>
+					</div>
+
+					<div class="overflow-hidden rounded-2xl border border-surface-4 bg-bg-raised shadow-card">
+						<button
+							v-if="relPath"
+							type="button"
+							class="flex w-full cursor-pointer items-center gap-2 border-0 border-b border-surface-4 bg-transparent px-4 py-2.5 text-left text-sm font-medium text-secondary transition-colors hover:bg-button-bg"
+							@click="goUp"
+						>
+							<FolderIcon class="size-4" />
+							{{ formatMessage(messages.filesUp) }}
+						</button>
+						<div v-if="!entries.length" class="p-6 text-center text-sm text-secondary">
+							{{ formatMessage(messages.filesEmpty) }}
+						</div>
+						<div
+							v-for="entry in entries"
+							:key="entry.name"
+							class="flex items-center gap-3 border-0 border-b border-surface-4 px-4 py-2.5 last:border-b-0 transition-colors hover:bg-button-bg"
+						>
+							<button
+								type="button"
+								class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-contrast"
+								@click="openEntry(entry)"
+							>
+								<FolderIcon v-if="entry.is_dir" class="size-4 shrink-0 text-brand" />
+								<FileTextIcon v-else class="size-4 shrink-0 text-secondary" />
+								<span class="truncate font-medium" :class="{ 'font-semibold': entry.is_dir }">
+									{{ entry.name }}
+								</span>
+								<span v-if="!entry.is_dir" class="ml-auto shrink-0 text-xs text-secondary">
+									{{ formatFileSize(entry.size) }}
+								</span>
+							</button>
+							<IconButton
+								type="quiet"
+								size="sm"
+								:label="formatMessage(messages.filesRename)"
+								@click="openRename(entry)"
+							>
+								<PencilIcon class="size-4" />
+							</IconButton>
+							<IconButton
+								type="quiet"
+								color="red"
+								size="sm"
+								:label="formatMessage(messages.remove)"
+								@click="proposeDeleteEntry(entry)"
+							>
+								<TrashIcon class="size-4" />
+							</IconButton>
+						</div>
+					</div>
+					<p class="m-0 text-sm text-secondary">
+						{{ formatMessage(messages.filesEditHint) }}
+					</p>
+				</template>
 			</div>
 
 			<!-- Players -->

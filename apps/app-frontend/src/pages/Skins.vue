@@ -34,7 +34,7 @@ import { computedAsync } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
 import EarsModIcon from '@/assets/skins/ears-mod.png'
-import BrowseSkinsModal from '@/components/ui/skin/BrowseSkinsModal.vue'
+import BrowseSkinsPage from '@/components/ui/skin/BrowseSkinsPage.vue'
 import EditSkinModal from '@/components/ui/skin/EditSkinModal.vue'
 import { skinMessages } from '@/components/ui/skin/messages'
 import VirtualSkinSectionList from '@/components/ui/skin/VirtualSkinSectionList.vue'
@@ -231,7 +231,7 @@ const messages = defineMessages({
 })
 
 const editSkinModal = useTemplateRef('editSkinModal')
-const browseSkinsModal = useTemplateRef('browseSkinsModal')
+const showBrowse = ref(false)
 const skinDropTarget = useTemplateRef<HTMLElement>('skinDropTarget')
 const skinSearch = ref('')
 const librarySkins = ref<LibrarySkin[]>([])
@@ -405,18 +405,12 @@ function mergeLibrarySkins(list: Skin[]) {
 	const existingTextures = new Set(list.map((skin) => skin.texture))
 	const extras = librarySkins.value
 		.map(librarySkinToSkin)
-		.filter(
-			(skin) => !existingKeys.has(skin.texture_key) && !existingTextures.has(skin.texture),
-		)
+		.filter((skin) => !existingKeys.has(skin.texture_key) && !existingTextures.has(skin.texture))
 	if (extras.length === 0) return list
 
 	const firstDefaultIndex = list.findIndex((skin) => skin.source === 'default')
 	if (firstDefaultIndex === -1) return [...list, ...extras]
-	return [
-		...list.slice(0, firstDefaultIndex),
-		...extras,
-		...list.slice(firstDefaultIndex),
-	]
+	return [...list.slice(0, firstDefaultIndex), ...extras, ...list.slice(firstDefaultIndex)]
 }
 
 async function loadLibrarySkins() {
@@ -1043,276 +1037,272 @@ await loadSkins()
 </script>
 
 <template>
-	<BrowseSkinsModal ref="browseSkinsModal" @imported="onBrowseImported" />
-	<EditSkinModal
-		ref="editSkinModal"
-		:capes="capes"
-		:demo="!currentUser"
-		@saved="onSkinSaved"
-		@deleted="() => loadSkins()"
-	/>
-	<ConfirmModal
-		ref="deleteSkinModal"
-		:title="formatMessage(messages.deleteSkinTitle)"
-		:description="formatMessage(messages.deleteSkinDescription)"
-		:proceed-label="formatMessage(commonMessages.deleteLabel)"
-		@proceed="deleteSkin"
-	/>
+	<BrowseSkinsPage v-if="showBrowse" @back="showBrowse = false" @imported="onBrowseImported" />
+	<template v-else>
+		<EditSkinModal
+			ref="editSkinModal"
+			:capes="capes"
+			:demo="!currentUser"
+			@saved="onSkinSaved"
+			@deleted="() => loadSkins()"
+		/>
+		<ConfirmModal
+			ref="deleteSkinModal"
+			:title="formatMessage(messages.deleteSkinTitle)"
+			:description="formatMessage(messages.deleteSkinDescription)"
+			:proceed-label="formatMessage(commonMessages.deleteLabel)"
+			@proceed="deleteSkin"
+		/>
 
-	<div class="skin-layout box-border grow p-6">
-		<div class="sticky top-6 self-start">
-			<h1 class="m-0 text-2xl font-semibold text-contrast flex items-center gap-2">
-				{{ formatMessage(appMessages.skinSelectorLabel) }}
-			</h1>
-			<div
-				class="ml-5 mt-3 flex h-[calc(80vh-1rem)] items-center justify-center max-[700px]:h-[calc(50vh-1rem)]"
-			>
-				<SkinPreviewRenderer
-					:cape-src="capeTexture"
-					:texture-src="skinTexture || ''"
-					:ears-texture-src="selectedSkin?.texture"
-					:ears-loader="getSkinEars"
-					:variant="skinVariant"
-					:nametag="skinNametag"
-					:initial-rotation="Math.PI / 8"
-					:ears-enabled="earsFeaturesEnabled"
-					@ears-features-detected="selectedSkinHasEarsFeatures = $event"
+		<div class="skin-layout box-border grow p-6">
+			<div class="sticky top-6 self-start">
+				<h1 class="m-0 text-2xl font-semibold text-contrast flex items-center gap-2">
+					{{ formatMessage(appMessages.skinSelectorLabel) }}
+				</h1>
+				<div
+					class="ml-5 mt-3 flex h-[calc(80vh-1rem)] items-center justify-center max-[700px]:h-[calc(50vh-1rem)]"
 				>
-					<template v-if="hasPendingSkinChange" #nametag-badge>
-						<div
-							class="flex items-center justify-center gap-1.5 rounded-full border border-brand-blue bg-bg-blue px-3 py-1 text-base font-semibold leading-6 text-brand-blue"
-						>
-							<EyeIcon class="size-5 shrink-0" />
-							{{ formatMessage(messages.previewingBadge) }}
-						</div>
-					</template>
-					<template #subtitle>
-						<div
-							class="skin-preview-subtitle flex w-full flex-col items-center gap-6"
-							:class="{ 'has-ears-features': selectedSkinHasEarsFeatures }"
-						>
+					<SkinPreviewRenderer
+						:cape-src="capeTexture"
+						:texture-src="skinTexture || ''"
+						:ears-texture-src="selectedSkin?.texture"
+						:ears-loader="getSkinEars"
+						:variant="skinVariant"
+						:nametag="skinNametag"
+						:initial-rotation="Math.PI / 8"
+						:ears-enabled="earsFeaturesEnabled"
+						@ears-features-detected="selectedSkinHasEarsFeatures = $event"
+					>
+						<template v-if="hasPendingSkinChange" #nametag-badge>
 							<div
-								v-if="hasPendingSkinChange"
-								class="skin-preview-actions flex w-full items-center justify-center gap-1.5"
-								:class="selectedSkinHasEarsFeatures ? 'flex-nowrap' : 'flex-wrap'"
+								class="flex items-center justify-center gap-1.5 rounded-full border border-brand-blue bg-bg-blue px-3 py-1 text-base font-semibold leading-6 text-brand-blue"
 							>
-								<Button
-									v-tooltip="
-										selectedSkinHasEarsFeatures
-											? formatMessage(commonMessages.resetButton)
-											: undefined
-									"
-									type="base"
-									size="lg"
-									class="skin-preview-action-button"
-									:disabled="isApplyingSkin || isSkinManagementReadOnly"
-									:aria-label="formatMessage(commonMessages.resetButton)"
-									@click="resetSelectedSkin"
-								>
-									<RotateCounterClockwiseIcon />
-									<span class="skin-preview-action-label">
-										{{ formatMessage(commonMessages.resetButton) }}
-									</span>
-								</Button>
-								<Button
-									v-tooltip="
-										!currentUser
-											? formatMessage(messages.demoApplyTooltip)
-											: selectedSkinHasEarsFeatures
-												? formatMessage(messages.applyButton)
-												: undefined
-									"
-									type="colored"
-									color="brand"
-									size="lg"
-									class="skin-preview-action-button"
-									:disabled="!currentUser || isApplyingSkin || isSkinManagementReadOnly"
-									:aria-label="formatMessage(messages.applyButton)"
-									@click="applySelectedSkin"
-								>
-									<SpinnerIcon v-if="isApplyingSkin" class="animate-spin" />
-									<CheckIcon v-else />
-									<span class="skin-preview-action-label">
-										{{ formatMessage(messages.applyButton) }}
-									</span>
-								</Button>
+								<EyeIcon class="size-5 shrink-0" />
+								{{ formatMessage(messages.previewingBadge) }}
 							</div>
-							<Button
-								v-else
-								type="base"
-								size="lg"
-								:disabled="!selectedSkin || isSkinManagementReadOnly"
-								@click="(e: MouseEvent) => selectedSkin && editSkinModal?.show(e, selectedSkin)"
-							>
-								<EditIcon />
-								{{ formatMessage(messages.editSkinButton) }}
-							</Button>
-
+						</template>
+						<template #subtitle>
 							<div
-								v-if="selectedSkinHasEarsFeatures"
-								class="ears-feature-notice box-border flex w-full max-w-[340px] items-center justify-center gap-1.5 px-2"
+								class="skin-preview-subtitle flex w-full flex-col items-center gap-6"
+								:class="{ 'has-ears-features': selectedSkinHasEarsFeatures }"
 							>
-								<div class="ears-feature-copy flex min-w-0 flex-1 items-center gap-1.5">
-									<img
-										:src="EarsModIcon"
-										alt=""
-										class="size-10 shrink-0 rounded-[7px] border border-surface-5 object-cover"
-									/>
-									<p
-										class="ears-feature-description m-0 min-w-0 flex-1 text-sm font-medium leading-5 text-primary"
+								<div
+									v-if="hasPendingSkinChange"
+									class="skin-preview-actions flex w-full items-center justify-center gap-1.5"
+									:class="selectedSkinHasEarsFeatures ? 'flex-nowrap' : 'flex-wrap'"
+								>
+									<Button
+										v-tooltip="
+											selectedSkinHasEarsFeatures
+												? formatMessage(commonMessages.resetButton)
+												: undefined
+										"
+										type="base"
+										size="lg"
+										class="skin-preview-action-button"
+										:disabled="isApplyingSkin || isSkinManagementReadOnly"
+										:aria-label="formatMessage(commonMessages.resetButton)"
+										@click="resetSelectedSkin"
 									>
-										{{ earsFeatureNoticeParts.before
-										}}<router-link
-											v-if="earsFeatureNoticeParts.hasEarsLink"
-											to="/project/mfzaZK3Z"
-											class="text-inherit underline"
-											>Ears</router-link
-										>{{ earsFeatureNoticeParts.after }}
-									</p>
-									<router-link
-										to="/project/mfzaZK3Z"
-										class="ears-feature-compact-label hidden min-w-0 flex-1 text-sm font-medium leading-5 text-primary underline"
-										>Ears</router-link
+										<RotateCounterClockwiseIcon />
+										<span class="skin-preview-action-label">
+											{{ formatMessage(commonMessages.resetButton) }}
+										</span>
+									</Button>
+									<Button
+										v-tooltip="
+											!currentUser
+												? formatMessage(messages.demoApplyTooltip)
+												: selectedSkinHasEarsFeatures
+													? formatMessage(messages.applyButton)
+													: undefined
+										"
+										type="colored"
+										color="brand"
+										size="lg"
+										class="skin-preview-action-button"
+										:disabled="!currentUser || isApplyingSkin || isSkinManagementReadOnly"
+										:aria-label="formatMessage(messages.applyButton)"
+										@click="applySelectedSkin"
 									>
+										<SpinnerIcon v-if="isApplyingSkin" class="animate-spin" />
+										<CheckIcon v-else />
+										<span class="skin-preview-action-label">
+											{{ formatMessage(messages.applyButton) }}
+										</span>
+									</Button>
 								</div>
 								<Button
-									type="outlined"
+									v-else
+									type="base"
 									size="lg"
-									class="ears-feature-toggle-button shadow-md"
-									:aria-pressed="earsFeaturesEnabled"
-									:aria-label="
-										formatMessage(
-											earsFeaturesEnabled
-												? messages.toggleEarsFeaturesOff
-												: messages.toggleEarsFeaturesOn,
-										)
-									"
-									@click="earsFeaturesEnabled = !earsFeaturesEnabled"
+									:disabled="!selectedSkin || isSkinManagementReadOnly"
+									@click="(e: MouseEvent) => selectedSkin && editSkinModal?.show(e, selectedSkin)"
 								>
-									{{
-										formatMessage(
-											earsFeaturesEnabled
-												? messages.toggleEarsFeaturesOff
-												: messages.toggleEarsFeaturesOn,
-										)
-									}}
+									<EditIcon />
+									{{ formatMessage(messages.editSkinButton) }}
 								</Button>
-								<Toggle
-									v-model="earsFeaturesEnabled"
-									v-tooltip="
-										formatMessage(
-											earsFeaturesEnabled
-												? messages.toggleEarsFeaturesOff
-												: messages.toggleEarsFeaturesOn,
-										)
-									"
-									small
-									class="ears-feature-toggle-switch"
-								/>
-							</div>
-						</div>
-					</template>
-				</SkinPreviewRenderer>
-			</div>
-		</div>
 
-		<div
-			ref="skinDropTarget"
-			class="relative flex flex-col gap-4"
-			@dragenter="skinDropTargetProps.onDragenter"
-			@dragover="skinDropTargetProps.onDragover"
-			@dragleave="skinDropTargetProps.onDragleave"
-			@drop="skinDropTargetProps.onDrop"
-		>
-			<div class="flex w-full flex-row items-center justify-end gap-2">
-				<Input
-					v-model="skinSearch"
-					:icon="SearchIcon"
-					type="text"
-					autocomplete="off"
-					:spellcheck="false"
-					size="medium"
-					wrapper-class="w-full md:w-72 !bg-transparent !shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
-					input-class="!text-sm"
-					clearable
-					:clear-label="formatMessage(commonMessages.clearButton)"
-					:aria-label="formatMessage(messages.searchPlaceholder)"
-					:placeholder="formatMessage(messages.searchPlaceholder)"
-				/>
-				<Button
-					type="outlined"
-					size="lg"
-					@click="(e: MouseEvent) => browseSkinsModal?.show(e)"
-				>
-					<CompassIcon aria-hidden="true" />
-					{{ formatMessage(messages.browseButton) }}
-				</Button>
-				<Button
-					type="colored"
-					color="brand"
-					size="lg"
-					:disabled="isSkinManagementReadOnly"
-					@click="openAddSkinFileBrowser"
-				>
-					<PlusIcon aria-hidden="true" />
-					{{ formatMessage(skinMessages.addSkin) }}
-				</Button>
-			</div>
-			<VirtualSkinSectionList
-				:saved-skins="savedSkins"
-				:default-skin-sections="defaultSkinSections"
-				:capes="capes"
-				:is-skin-selected="isSkinSelected"
-				:is-skin-active="isSkinActive"
-				:search="skinSearch"
-				:read-only="isSkinManagementReadOnly"
-				@select="changeSkin"
-				@edit="
-					(skin, event) => !isLibrarySkin(skin) && editSkinModal?.show(event, skin)
-				"
-				@delete="confirmDeleteSkin"
-				@reorder-saved-skins="reorderSavedSkins"
-			/>
-			<div
-				v-if="isDraggingSkinFile"
-				class="pointer-events-none absolute -inset-3 z-10 flex items-center justify-center rounded-[20px] border-2 border-dashed border-brand bg-surface-1/80"
-			>
-				<div class="flex flex-col items-center gap-2 text-contrast">
-					<UploadIcon class="size-12" />
-					<p class="m-0 text-xl font-semibold">{{ formatMessage(messages.dropToAddSkin) }}</p>
+								<div
+									v-if="selectedSkinHasEarsFeatures"
+									class="ears-feature-notice box-border flex w-full max-w-[340px] items-center justify-center gap-1.5 px-2"
+								>
+									<div class="ears-feature-copy flex min-w-0 flex-1 items-center gap-1.5">
+										<img
+											:src="EarsModIcon"
+											alt=""
+											class="size-10 shrink-0 rounded-[7px] border border-surface-5 object-cover"
+										/>
+										<p
+											class="ears-feature-description m-0 min-w-0 flex-1 text-sm font-medium leading-5 text-primary"
+										>
+											{{ earsFeatureNoticeParts.before
+											}}<router-link
+												v-if="earsFeatureNoticeParts.hasEarsLink"
+												to="/project/mfzaZK3Z"
+												class="text-inherit underline"
+												>Ears</router-link
+											>{{ earsFeatureNoticeParts.after }}
+										</p>
+										<router-link
+											to="/project/mfzaZK3Z"
+											class="ears-feature-compact-label hidden min-w-0 flex-1 text-sm font-medium leading-5 text-primary underline"
+											>Ears</router-link
+										>
+									</div>
+									<Button
+										type="outlined"
+										size="lg"
+										class="ears-feature-toggle-button shadow-md"
+										:aria-pressed="earsFeaturesEnabled"
+										:aria-label="
+											formatMessage(
+												earsFeaturesEnabled
+													? messages.toggleEarsFeaturesOff
+													: messages.toggleEarsFeaturesOn,
+											)
+										"
+										@click="earsFeaturesEnabled = !earsFeaturesEnabled"
+									>
+										{{
+											formatMessage(
+												earsFeaturesEnabled
+													? messages.toggleEarsFeaturesOff
+													: messages.toggleEarsFeaturesOn,
+											)
+										}}
+									</Button>
+									<Toggle
+										v-model="earsFeaturesEnabled"
+										v-tooltip="
+											formatMessage(
+												earsFeaturesEnabled
+													? messages.toggleEarsFeaturesOff
+													: messages.toggleEarsFeaturesOn,
+											)
+										"
+										small
+										class="ears-feature-toggle-switch"
+									/>
+								</div>
+							</div>
+						</template>
+					</SkinPreviewRenderer>
 				</div>
 			</div>
-		</div>
 
-		<div v-if="!currentUser" class="sticky bottom-6 z-20 col-span-full">
 			<div
-				class="card-surface mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-[20px] border-surface-5 p-4"
+				ref="skinDropTarget"
+				class="relative flex flex-col gap-4"
+				@dragenter="skinDropTargetProps.onDragenter"
+				@dragover="skinDropTargetProps.onDragover"
+				@dragleave="skinDropTargetProps.onDragleave"
+				@drop="skinDropTargetProps.onDrop"
 			>
-				<div class="flex min-w-0 grow items-start gap-3">
-					<InfoIcon class="size-6 shrink-0 text-blue" />
-					<div class="flex min-w-0 flex-col gap-1">
-						<p class="m-0 text-lg font-semibold leading-6 text-contrast">
-							{{ formatMessage(messages.demoTitle) }}
-						</p>
-						<p class="m-0 text-base leading-6 text-primary">
-							{{ formatMessage(messages.demoDescription) }}
-						</p>
+				<div class="flex w-full flex-row items-center justify-end gap-2">
+					<Input
+						v-model="skinSearch"
+						:icon="SearchIcon"
+						type="text"
+						autocomplete="off"
+						:spellcheck="false"
+						size="medium"
+						wrapper-class="w-full md:w-72 !bg-transparent !shadow-[0_1px_1px_rgba(0,0,0,0.12)]"
+						input-class="!text-sm"
+						clearable
+						:clear-label="formatMessage(commonMessages.clearButton)"
+						:aria-label="formatMessage(messages.searchPlaceholder)"
+						:placeholder="formatMessage(messages.searchPlaceholder)"
+					/>
+					<Button type="outlined" size="lg" @click="showBrowse = true">
+						<CompassIcon aria-hidden="true" />
+						{{ formatMessage(messages.browseButton) }}
+					</Button>
+					<Button
+						type="colored"
+						color="brand"
+						size="lg"
+						:disabled="isSkinManagementReadOnly"
+						@click="openAddSkinFileBrowser"
+					>
+						<PlusIcon aria-hidden="true" />
+						{{ formatMessage(skinMessages.addSkin) }}
+					</Button>
+				</div>
+				<VirtualSkinSectionList
+					:saved-skins="savedSkins"
+					:default-skin-sections="defaultSkinSections"
+					:capes="capes"
+					:is-skin-selected="isSkinSelected"
+					:is-skin-active="isSkinActive"
+					:search="skinSearch"
+					:read-only="isSkinManagementReadOnly"
+					@select="changeSkin"
+					@edit="(skin, event) => !isLibrarySkin(skin) && editSkinModal?.show(event, skin)"
+					@delete="confirmDeleteSkin"
+					@reorder-saved-skins="reorderSavedSkins"
+				/>
+				<div
+					v-if="isDraggingSkinFile"
+					class="pointer-events-none absolute -inset-3 z-10 flex items-center justify-center rounded-[20px] border-2 border-dashed border-brand bg-surface-1/80"
+				>
+					<div class="flex flex-col items-center gap-2 text-contrast">
+						<UploadIcon class="size-12" />
+						<p class="m-0 text-xl font-semibold">{{ formatMessage(messages.dropToAddSkin) }}</p>
 					</div>
 				</div>
-				<Button
-					v-show="minecraftAccounts"
-					type="colored"
-					color="brand"
-					:disabled="minecraftAccounts?.loginDisabled"
-					@click="login"
+			</div>
+
+			<div v-if="!currentUser" class="sticky bottom-6 z-20 col-span-full">
+				<div
+					class="card-surface mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-[20px] border-surface-5 p-4"
 				>
-					<SpinnerIcon v-if="minecraftAccounts?.loginDisabled" class="animate-spin" />
-					<WindowsIcon v-else />
-					{{ formatMessage(messages.signInButton) }}
-				</Button>
+					<div class="flex min-w-0 grow items-start gap-3">
+						<InfoIcon class="size-6 shrink-0 text-blue" />
+						<div class="flex min-w-0 flex-col gap-1">
+							<p class="m-0 text-lg font-semibold leading-6 text-contrast">
+								{{ formatMessage(messages.demoTitle) }}
+							</p>
+							<p class="m-0 text-base leading-6 text-primary">
+								{{ formatMessage(messages.demoDescription) }}
+							</p>
+						</div>
+					</div>
+					<Button
+						v-show="minecraftAccounts"
+						type="colored"
+						color="brand"
+						:disabled="minecraftAccounts?.loginDisabled"
+						@click="login"
+					>
+						<SpinnerIcon v-if="minecraftAccounts?.loginDisabled" class="animate-spin" />
+						<WindowsIcon v-else />
+						{{ formatMessage(messages.signInButton) }}
+					</Button>
+				</div>
 			</div>
 		</div>
-	</div>
+	</template>
 </template>
 
 <style scoped>
