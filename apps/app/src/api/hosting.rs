@@ -33,6 +33,8 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_create,
             hosting_delete,
             hosting_start,
+            hosting_update_settings,
+            hosting_set_icon,
             hosting_retry_tunnel,
             hosting_stop,
             hosting_status,
@@ -60,6 +62,10 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
+fn default_memory_mb() -> u32 {
+    2048
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LocalServer {
     pub id: String,
@@ -67,6 +73,8 @@ pub struct LocalServer {
     pub software: String,
     pub mc_version: String,
     pub port: u16,
+    #[serde(default = "default_memory_mb")]
+    pub memory_mb: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -76,6 +84,7 @@ pub struct HostingServerView {
     pub software: String,
     pub mc_version: String,
     pub port: u16,
+    pub memory_mb: u32,
     pub running: bool,
     pub address: Option<String>,
     pub tunnel_error: Option<String>,
@@ -118,7 +127,20 @@ pub struct ModrinthSearchHit {
     pub description: String,
     pub icon_url: Option<String>,
     pub downloads: u64,
+    pub followers: u64,
     pub author: Option<String>,
+    pub categories: Vec<String>,
+    pub display_categories: Vec<String>,
+    pub environment: Vec<String>,
+    pub date_created: Option<String>,
+    pub date_modified: Option<String>,
+    pub color: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ModrinthSearchResults {
+    pub hits: Vec<ModrinthSearchHit>,
+    pub total_hits: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -687,6 +709,7 @@ async fn view_for(dir: &Path, server: LocalServer) -> HostingServerView {
         software: server.software,
         mc_version: server.mc_version,
         port: server.port,
+        memory_mb: server.memory_mb,
         running,
         address,
         tunnel_error,
@@ -1117,6 +1140,7 @@ pub async fn hosting_create(
             software: software.clone(),
             mc_version: mc_version.clone(),
             port,
+            memory_mb: default_memory_mb(),
         })
     }
     .await;
@@ -1170,7 +1194,7 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
     };
 
     let mut command = Command::new(&java);
-    command.arg("-Xmx2G");
+    command.arg(format!("-Xmx{}M", server.memory_mb.max(256)));
     if server.software == "forge" {
         for arg in forge_launch_args(&dir).await? {
             command.arg(arg);
@@ -1277,6 +1301,61 @@ pub async fn hosting_stop(id: String) -> Result<HostingServerView> {
 #[tauri::command]
 pub async fn hosting_status(id: String) -> Result<HostingServerView> {
     let (dir, server) = find_server(&id).await?;
+    Ok(view_for(&dir, server).await)
+}
+
+#[tauri::command]
+pub async fn hosting_update_settings(id: String, memory_mb: u32) -> Result<HostingServerView> {
+    if !(512..=262_144).contains(&memory_mb) {
+        return Err(anyhow!("RAM invalide : choisis entre 512 Mo et 256 Go").into());
+    }
+    let root = root_dir().await?;
+    let mut servers = load_servers(&root).await;
+    let server = servers
+        .iter_mut()
+        .find(|s| s.id == id)
+        .ok_or_else(|| anyhow!("Serveur introuvable"))?;
+    server.memory_mb = memory_mb;
+    let updated = server.clone();
+    save_servers(&root, &servers).await?;
+    let dir = root.join("servers").join(&id);
+    Ok(view_for(&dir, updated).await)
+}
+
+#[tauri::command]
+pub async fn hosting_set_icon(
+    id: String,
+    source_path: Option<String>,
+) -> Result<HostingServerView> {
+    let (dir, server) = find_server(&id).await?;
+    let target = dir.join("server-icon.png");
+    match source_path {
+        Some(source_path) => {
+            let source = PathBuf::from(source_path);
+            let meta = tokio::fs::metadata(&source)
+                .await
+                .context("Image introuvable")?;
+            if !meta.is_file() {
+                return Err(anyhow!("Image introuvable").into());
+            }
+            if meta.len() > 10 * 1024 * 1024 {
+                return Err(anyhow!("Image trop lourde (10 Mo maximum)").into());
+            }
+            let bytes = tokio::fs::read(&source)
+                .await
+                .context("Lecture de l'image échouée")?;
+            let image = image::load_from_memory(&bytes).context("Image invalide")?;
+            let resized = image.resize_to_fill(64, 64, image::imageops::FilterType::Lanczos3);
+            resized
+                .save_with_format(&target, image::ImageFormat::Png)
+                .context("Enregistrement de l'icône échoué")?;
+        }
+        None => match tokio::fs::remove_file(&target).await {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err.into()),
+        },
+    }
     Ok(view_for(&dir, server).await)
 }
 
@@ -1625,7 +1704,9 @@ pub async fn hosting_add_content(id: String, source_path: String) -> Result<()> 
 pub async fn hosting_search_projects(
     id: String,
     query: String,
-) -> Result<Vec<ModrinthSearchHit>> {
+    sort: Option<String>,
+    offset: Option<u32>,
+) -> Result<ModrinthSearchResults> {
     let (_, server) = find_server(&id).await?;
     let (project_type, loaders): (&str, &[&str]) = match server.software.as_str() {
         "fabric" => ("mod", &["fabric"]),
@@ -1645,19 +1726,28 @@ pub async fn hosting_search_projects(
         loader_facets
     ])
     .to_string();
+    let string_list = |value: &Value| -> Vec<String> {
+        value
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
     let mut url = reqwest::Url::parse("https://api.modrinth.com/v2/search")?;
     let trimmed = query.trim();
+    let index = match sort.as_deref() {
+        Some("downloads") => "downloads",
+        _ => "relevance",
+    };
     url.query_pairs_mut()
         .append_pair("query", trimmed)
         .append_pair("limit", "20")
-        .append_pair(
-            "index",
-            if trimmed.is_empty() {
-                "downloads"
-            } else {
-                "relevance"
-            },
-        )
+        .append_pair("offset", &offset.unwrap_or(0).to_string())
+        .append_pair("index", index)
         .append_pair("facets", &facets);
     let response = get_json(url.as_str())
         .await
@@ -1666,7 +1756,7 @@ pub async fn hosting_search_projects(
         .as_array()
         .cloned()
         .unwrap_or_default();
-    let results = hits
+    let results: Vec<ModrinthSearchHit> = hits
         .into_iter()
         .filter_map(|hit| {
             let project_id = hit["project_id"].as_str()?.to_string();
@@ -1680,11 +1770,24 @@ pub async fn hosting_search_projects(
                     .to_string(),
                 icon_url: hit["icon_url"].as_str().map(str::to_string),
                 downloads: hit["downloads"].as_u64().unwrap_or(0),
+                followers: hit["follows"].as_u64().unwrap_or(0),
                 author: hit["author"].as_str().map(str::to_string),
+                categories: string_list(&hit["categories"]),
+                display_categories: string_list(&hit["display_categories"]),
+                environment: string_list(&hit["environment"]),
+                date_created: hit["date_created"].as_str().map(str::to_string),
+                date_modified: hit["date_modified"].as_str().map(str::to_string),
+                color: hit["color"].as_u64().and_then(|color| u32::try_from(color).ok()),
             })
         })
         .collect();
-    Ok(results)
+    let total_hits = response["total_hits"]
+        .as_u64()
+        .unwrap_or(results.len() as u64);
+    Ok(ModrinthSearchResults {
+        hits: results,
+        total_hits,
+    })
 }
 
 #[tauri::command]

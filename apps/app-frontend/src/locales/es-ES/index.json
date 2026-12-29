@@ -3983,6 +3983,279 @@
   "friends.sign-in-to-add-friends": {
     "message": "¡<link>Inicia sesión en una cuenta Ballant</link> para añadir amigos y ver a qué están jugando!"
   },
+  "hosting.console.empty": {
+    "message": "Aún no hay registros."
+  },
+  "hosting.console.placeholder": {
+    "message": "Escribe un comando, por ejemplo: list"
+  },
+  "hosting.console.send": {
+    "message": "Enviar"
+  },
+  "hosting.console.stopped": {
+    "message": "Inicia el servidor para escribir comandos."
+  },
+  "hosting.content.add": {
+    "message": "Añadir un archivo local"
+  },
+  "hosting.content.empty": {
+    "message": "Aún no hay archivos."
+  },
+  "hosting.content.hint": {
+    "message": "Reinicia el servidor después de añadir o quitar contenido."
+  },
+  "hosting.content.install": {
+    "message": "Instalar"
+  },
+  "hosting.content.installed": {
+    "message": "Instalados"
+  },
+  "hosting.content.installed-state": {
+    "message": "Instalado"
+  },
+  "hosting.content.installing": {
+    "message": "Instalando..."
+  },
+  "hosting.content.modrinth": {
+    "message": "Modrinth"
+  },
+  "hosting.content.mods": {
+    "message": "Mods"
+  },
+  "hosting.content.none": {
+    "message": "Vanilla no admite mods ni plugins. Elige Fabric o Forge para mods, o Paper, Purpur o Spigot para plugins."
+  },
+  "hosting.content.plugins": {
+    "message": "Plugins"
+  },
+  "hosting.content.restart-needed": {
+    "message": "Reinicia el servidor para aplicar los cambios."
+  },
+  "hosting.content.search-empty": {
+    "message": "No hay resultados compatibles con este servidor."
+  },
+  "hosting.content.search-hint": {
+    "message": "Los filtros se adaptan automáticamente al software y la versión del servidor."
+  },
+  "hosting.content.search-placeholder": {
+    "message": "Buscar {type}..."
+  },
+  "hosting.content.sort-label": {
+    "message": "Ordenar por"
+  },
+  "hosting.content.sort.downloads": {
+    "message": "Descargas"
+  },
+  "hosting.content.sort.relevance": {
+    "message": "Relevancia"
+  },
+  "hosting.files.cancel": {
+    "message": "Cancelar"
+  },
+  "hosting.files.close": {
+    "message": "Cerrar"
+  },
+  "hosting.files.create": {
+    "message": "Crear"
+  },
+  "hosting.files.delete-description": {
+    "message": "Esto elimina {name} y su contenido. Esta acción no se puede deshacer."
+  },
+  "hosting.files.delete-title": {
+    "message": "¿Eliminar este elemento?"
+  },
+  "hosting.files.edit-hint": {
+    "message": "Haz clic en un archivo de texto para editarlo."
+  },
+  "hosting.files.empty": {
+    "message": "La carpeta está vacía."
+  },
+  "hosting.files.name": {
+    "message": "Nombre"
+  },
+  "hosting.files.name-invalid": {
+    "message": "El nombre contiene caracteres no permitidos."
+  },
+  "hosting.files.name-placeholder-file": {
+    "message": "p. ej. config.yml"
+  },
+  "hosting.files.name-placeholder-folder": {
+    "message": "p. ej. plugins"
+  },
+  "hosting.files.name-required": {
+    "message": "El nombre es obligatorio."
+  },
+  "hosting.files.new-file": {
+    "message": "Nuevo archivo"
+  },
+  "hosting.files.new-folder": {
+    "message": "Nueva carpeta"
+  },
+  "hosting.files.refresh": {
+    "message": "Actualizar"
+  },
+  "hosting.files.rename": {
+    "message": "Renombrar"
+  },
+  "hosting.files.root": {
+    "message": "Raíz"
+  },
+  "hosting.files.save": {
+    "message": "Guardar"
+  },
+  "hosting.files.saved": {
+    "message": "Guardado"
+  },
+  "hosting.files.up": {
+    "message": "Carpeta superior"
+  },
+  "hosting.files.upload": {
+    "message": "Importar un archivo"
+  },
+  "hosting.files.uploading": {
+    "message": "Importando..."
+  },
+  "hosting.local.address": {
+    "message": "Dirección para tus amigos"
+  },
+  "hosting.local.back": {
+    "message": "Volver"
+  },
+  "hosting.local.cancel": {
+    "message": "Cancelar"
+  },
+  "hosting.local.connecting": {
+    "message": "Preparando el túnel..."
+  },
+  "hosting.local.copied": {
+    "message": "Dirección copiada"
+  },
+  "hosting.local.copy": {
+    "message": "Copiar dirección"
+  },
+  "hosting.local.create": {
+    "message": "Crear un servidor"
+  },
+  "hosting.local.create-info": {
+    "message": "Crear un servidor descarga los archivos del servidor de Minecraft. Forge, Fabric y Spigot también necesitan Java; el launcher lo instala si falta la versión requerida."
+  },
+  "hosting.local.creating": {
+    "message": "Creando..."
+  },
+  "hosting.local.delete.account-error": {
+    "message": "No se pudo verificar la cuenta que se está usando actualmente."
+  },
+  "hosting.local.delete.account-loading": {
+    "message": "Comprobando la cuenta actual..."
+  },
+  "hosting.local.delete.confirm-description": {
+    "message": "Para eliminar {name} de forma permanente, escribe el nombre de usuario de la cuenta que se está usando actualmente."
+  },
+  "hosting.local.delete.confirm-title": {
+    "message": "Confirmar eliminación"
+  },
+  "hosting.local.delete.continue": {
+    "message": "Continuar"
+  },
+  "hosting.local.delete.description": {
+    "message": "¿Seguro que quieres eliminar el servidor {name}? Todos sus archivos se eliminarán de forma permanente."
+  },
+  "hosting.local.delete.mismatch": {
+    "message": "El nombre de usuario no coincide con la cuenta que se está usando actualmente."
+  },
+  "hosting.local.delete.no-account": {
+    "message": "No se está usando ninguna cuenta de Minecraft. Elige una cuenta en la barra lateral antes de eliminar el servidor."
+  },
+  "hosting.local.delete.title": {
+    "message": "¿Eliminar este servidor?"
+  },
+  "hosting.local.delete.username-label": {
+    "message": "Nombre de usuario de la cuenta actual"
+  },
+  "hosting.local.delete.username-placeholder": {
+    "message": "Tu nombre de usuario"
+  },
+  "hosting.local.empty": {
+    "message": "Aún no hay servidores. Crea tu primer servidor para empezar."
+  },
+  "hosting.local.empty-hint": {
+    "message": "Elige un software y una versión. El launcher lo instala todo."
+  },
+  "hosting.local.local-address": {
+    "message": "Dirección local"
+  },
+  "hosting.local.name": {
+    "message": "Nombre del servidor"
+  },
+  "hosting.local.name-placeholder": {
+    "message": "Mi servidor"
+  },
+  "hosting.local.offline": {
+    "message": "Detenido"
+  },
+  "hosting.local.online": {
+    "message": "En línea"
+  },
+  "hosting.local.progress.build": {
+    "message": "Compilando Spigot. Esto puede tardar varios minutos."
+  },
+  "hosting.local.progress.download": {
+    "message": "Descargando los archivos del servidor..."
+  },
+  "hosting.local.progress.finalize": {
+    "message": "Finalizando el servidor..."
+  },
+  "hosting.local.progress.install": {
+    "message": "Instalando {software}..."
+  },
+  "hosting.local.progress.java": {
+    "message": "Instalando Java {version} en el launcher..."
+  },
+  "hosting.local.progress.preparing": {
+    "message": "Preparando el servidor..."
+  },
+  "hosting.local.remove": {
+    "message": "Eliminar"
+  },
+  "hosting.local.remove-confirm": {
+    "message": "Haz clic otra vez para eliminar"
+  },
+  "hosting.local.restart": {
+    "message": "Reiniciar"
+  },
+  "hosting.local.software": {
+    "message": "Software"
+  },
+  "hosting.local.start": {
+    "message": "Iniciar"
+  },
+  "hosting.local.starting": {
+    "message": "Iniciando..."
+  },
+  "hosting.local.stop": {
+    "message": "Detener"
+  },
+  "hosting.local.submit": {
+    "message": "Crear"
+  },
+  "hosting.local.subtitle": {
+    "message": "Aloja un servidor de Minecraft en tu PC. Tus amigos se unen con la dirección mostrada."
+  },
+  "hosting.local.title": {
+    "message": "Alojar un servidor"
+  },
+  "hosting.local.tunnel-retry": {
+    "message": "Reintentar el túnel"
+  },
+  "hosting.local.tunnel-unavailable": {
+    "message": "Túnel no disponible"
+  },
+  "hosting.local.version": {
+    "message": "Versión de Minecraft"
+  },
+  "hosting.local.versions-loading": {
+    "message": "Cargando versiones..."
+  },
   "hosting.play.account-changed": {
     "message": "Tu cuenta de Ballant ha cambiado. Pulsa el Jugar al servidor otra vez para continuar."
   },
@@ -4000,6 +4273,216 @@
   },
   "hosting.play.world-changed": {
     "message": "Este mundo ya no está activo o no ha sido compartido. Abre el panel del servidor y presiona Jugar al servidor otra vez."
+  },
+  "hosting.players.ban": {
+    "message": "Banear"
+  },
+  "hosting.players.banned": {
+    "message": "Baneados"
+  },
+  "hosting.players.deop": {
+    "message": "Quitar OP"
+  },
+  "hosting.players.empty": {
+    "message": "La lista está vacía."
+  },
+  "hosting.players.kick": {
+    "message": "Expulsar"
+  },
+  "hosting.players.name": {
+    "message": "Nombre del jugador"
+  },
+  "hosting.players.name-placeholder": {
+    "message": "p. ej. Steve"
+  },
+  "hosting.players.none": {
+    "message": "No hay jugadores en línea."
+  },
+  "hosting.players.online": {
+    "message": "Jugadores en línea"
+  },
+  "hosting.players.op": {
+    "message": "Dar OP"
+  },
+  "hosting.players.ops": {
+    "message": "Operadores"
+  },
+  "hosting.players.pardon": {
+    "message": "Desbanear"
+  },
+  "hosting.players.stopped-hint": {
+    "message": "Algunas acciones requieren un servidor en marcha. Las listas se actualizan después del comando."
+  },
+  "hosting.players.whitelist": {
+    "message": "Lista blanca"
+  },
+  "hosting.players.whitelist-add": {
+    "message": "Añadir a la lista blanca"
+  },
+  "hosting.players.whitelist-remove": {
+    "message": "Quitar de la lista blanca"
+  },
+  "hosting.server.loading": {
+    "message": "Cargando el servidor..."
+  },
+  "hosting.server.not-found": {
+    "message": "Servidor no encontrado."
+  },
+  "hosting.settings.button": {
+    "message": "Ajustes del servidor"
+  },
+  "hosting.settings.difficulty.easy": {
+    "message": "Fácil"
+  },
+  "hosting.settings.difficulty.hard": {
+    "message": "Difícil"
+  },
+  "hosting.settings.difficulty.normal": {
+    "message": "Normal"
+  },
+  "hosting.settings.difficulty.peaceful": {
+    "message": "Pacífico"
+  },
+  "hosting.settings.gamemode.adventure": {
+    "message": "Aventura"
+  },
+  "hosting.settings.gamemode.creative": {
+    "message": "Creativo"
+  },
+  "hosting.settings.gamemode.spectator": {
+    "message": "Espectador"
+  },
+  "hosting.settings.gamemode.survival": {
+    "message": "Supervivencia"
+  },
+  "hosting.settings.icon.change": {
+    "message": "Cambiar icono"
+  },
+  "hosting.settings.icon.choose": {
+    "message": "Elegir un icono"
+  },
+  "hosting.settings.icon.description": {
+    "message": "PNG, JPG o WebP. La imagen se redimensiona a 64 × 64."
+  },
+  "hosting.settings.icon.remove": {
+    "message": "Quitar icono"
+  },
+  "hosting.settings.icon.title": {
+    "message": "Icono del servidor"
+  },
+  "hosting.settings.memory.description": {
+    "message": "Memoria máxima que usa el servidor Java (-Xmx)."
+  },
+  "hosting.settings.memory.restart": {
+    "message": "Reinicia el servidor para aplicar la nueva RAM."
+  },
+  "hosting.settings.memory.title": {
+    "message": "RAM asignada"
+  },
+  "hosting.settings.properties.allow-flight": {
+    "message": "Permitir volar"
+  },
+  "hosting.settings.properties.allow-nether": {
+    "message": "Permitir el Nether"
+  },
+  "hosting.settings.properties.description": {
+    "message": "Edita server.properties sin editar el archivo. Reinicia el servidor para aplicar los cambios."
+  },
+  "hosting.settings.properties.difficulty": {
+    "message": "Dificultad"
+  },
+  "hosting.settings.properties.enable-command-block": {
+    "message": "Bloques de comandos"
+  },
+  "hosting.settings.properties.enforce-whitelist": {
+    "message": "Forzar lista blanca"
+  },
+  "hosting.settings.properties.gamemode": {
+    "message": "Modo de juego"
+  },
+  "hosting.settings.properties.gameplay": {
+    "message": "Jugabilidad"
+  },
+  "hosting.settings.properties.general": {
+    "message": "General"
+  },
+  "hosting.settings.properties.generate-structures": {
+    "message": "Estructuras"
+  },
+  "hosting.settings.properties.hardcore": {
+    "message": "Hardcore"
+  },
+  "hosting.settings.properties.level-name": {
+    "message": "Nombre del mundo"
+  },
+  "hosting.settings.properties.loading": {
+    "message": "Cargando propiedades..."
+  },
+  "hosting.settings.properties.max-players": {
+    "message": "Jugadores máximos"
+  },
+  "hosting.settings.properties.motd": {
+    "message": "Mensaje del día (MOTD)"
+  },
+  "hosting.settings.properties.online-mode": {
+    "message": "Modo en línea"
+  },
+  "hosting.settings.properties.pvp": {
+    "message": "PvP"
+  },
+  "hosting.settings.properties.simulation-distance": {
+    "message": "Distancia de simulación"
+  },
+  "hosting.settings.properties.spawn-animals": {
+    "message": "Animales"
+  },
+  "hosting.settings.properties.spawn-monsters": {
+    "message": "Monstruos"
+  },
+  "hosting.settings.properties.spawn-npcs": {
+    "message": "PNJ"
+  },
+  "hosting.settings.properties.spawn-protection": {
+    "message": "Protección del spawn"
+  },
+  "hosting.settings.properties.title": {
+    "message": "Propiedades del servidor"
+  },
+  "hosting.settings.properties.view-distance": {
+    "message": "Distancia de visión"
+  },
+  "hosting.settings.properties.white-list": {
+    "message": "Lista blanca"
+  },
+  "hosting.settings.properties.world": {
+    "message": "Mundo y entidades"
+  },
+  "hosting.settings.save": {
+    "message": "Guardar"
+  },
+  "hosting.settings.saved": {
+    "message": "Guardado"
+  },
+  "hosting.settings.tab.general": {
+    "message": "General"
+  },
+  "hosting.settings.tab.properties": {
+    "message": "Propiedades"
+  },
+  "hosting.settings.title": {
+    "message": "Ajustes"
+  },
+  "hosting.tab.console": {
+    "message": "Consola"
+  },
+  "hosting.tab.content": {
+    "message": "Mods / Plugins"
+  },
+  "hosting.tab.files": {
+    "message": "Archivos"
+  },
+  "hosting.tab.players": {
+    "message": "Jugadores"
   },
   "installation-settings.relink-shared-instance.button": {
     "message": "Reenlazar instancia compartida"

@@ -41,11 +41,7 @@
 		</template>
 	</TeleportOverflowMenu>
 
-	<NewModal
-		ref="loginModal"
-		:header="formatMessage(messages.signInToMinecraft)"
-		max-width="500px"
-	>
+	<NewModal ref="loginModal" :header="formatMessage(messages.signInToMinecraft)" max-width="500px">
 		<div class="flex flex-col gap-4">
 			<p class="m-0 text-secondary">{{ formatMessage(messages.chooseAccountType) }}</p>
 			<div class="flex flex-col gap-2">
@@ -90,6 +86,19 @@
 			</div>
 		</div>
 	</NewModal>
+
+	<ConfirmModal
+		ref="removeAccountModal"
+		:title="formatMessage(messages.removeAccountTitle)"
+		:description="
+			formatMessage(messages.removeAccountDescription, {
+				name: accountToRemove?.profile.name ?? '',
+			})
+		"
+		:proceed-label="formatMessage(messages.removeAccountConfirm)"
+		:markdown="false"
+		@proceed="confirmRemoveAccount"
+	/>
 </template>
 
 <script setup lang="ts">
@@ -99,6 +108,7 @@ import {
 	Button,
 	type ButtonMenuOption,
 	commonMessages,
+	ConfirmModal,
 	defineMessages,
 	injectNotificationManager,
 	Input,
@@ -143,6 +153,8 @@ const accounts: Ref<MinecraftCredential[]> = ref([])
 const open = ref(false)
 
 const loginDisabled = ref(false)
+const removeAccountModal = ref<InstanceType<typeof ConfirmModal> | null>(null)
+const accountToRemove = ref<MinecraftCredential | null>(null)
 const defaultUser = ref<string | undefined>()
 const equippedSkin = ref<Skin | null>(null)
 const equippedHeadUrl = ref<string>()
@@ -254,7 +266,7 @@ const menuOptions = computed<ButtonMenuOption[]>(() => [
 			label: formatMessage(messages.removeAccount),
 			icon: XIcon,
 			color: 'red' as const,
-			action: () => void logout(account.profile.id),
+			action: () => askRemoveAccount(account),
 		},
 	})),
 	{ type: 'divider' },
@@ -338,6 +350,18 @@ async function loginOffline() {
 	}
 }
 
+function askRemoveAccount(account: MinecraftCredential) {
+	accountToRemove.value = account
+	removeAccountModal.value?.show()
+}
+
+async function confirmRemoveAccount() {
+	const account = accountToRemove.value
+	accountToRemove.value = null
+	if (!account) return
+	await logout(account.profile.id)
+}
+
 async function logout(id: string) {
 	await remove_user(id).catch(handleError)
 	await refreshValues()
@@ -366,6 +390,19 @@ const messages = defineMessages({
 	removeAccount: {
 		id: 'minecraft-account.remove-account',
 		defaultMessage: 'Remove account',
+	},
+	removeAccountTitle: {
+		id: 'minecraft-account.remove-account.title',
+		defaultMessage: 'Remove this account?',
+	},
+	removeAccountDescription: {
+		id: 'minecraft-account.remove-account.description',
+		defaultMessage:
+			'The account {name} will be removed from Ballant. You can sign in to it again later.',
+	},
+	removeAccountConfirm: {
+		id: 'minecraft-account.remove-account.confirm',
+		defaultMessage: 'Remove',
 	},
 	selectAccount: {
 		id: 'minecraft-account.select-account',

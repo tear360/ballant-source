@@ -14,8 +14,6 @@ import {
 	Admonition,
 	Button,
 	type ButtonMenuOption,
-	commonMessages,
-	ConfirmModal,
 	defineMessages,
 	IconButton,
 	Input,
@@ -26,6 +24,7 @@ import {
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import DeleteServerModal from '@/features/hosting/delete-server-modal.vue'
 import {
 	cleanError,
 	hostingCreate,
@@ -115,14 +114,6 @@ const messages = defineMessages({
 		defaultMessage:
 			'La création télécharge les fichiers du serveur Minecraft. Forge, Fabric et Spigot nécessitent aussi Java; le launcher l’installe si la version requise manque.',
 	},
-	deleteTitle: {
-		id: 'hosting.local.delete.title',
-		defaultMessage: 'Supprimer ce serveur ?',
-	},
-	deleteDescription: {
-		id: 'hosting.local.delete.description',
-		defaultMessage: 'Le serveur {name} et tous ses fichiers seront supprimés définitivement.',
-	},
 })
 
 const breadcrumb = useRootBreadcrumb({
@@ -148,7 +139,7 @@ const versions = ref<string[]>([])
 const versionsLoading = ref(false)
 const busyId = ref<string | null>(null)
 const copiedId = ref<string | null>(null)
-const deleteModal = ref<InstanceType<typeof ConfirmModal> | null>(null)
+const deleteModal = ref<InstanceType<typeof DeleteServerModal> | null>(null)
 const serverToDelete = ref<HostingServer | null>(null)
 
 const softwareOptions = [
@@ -301,7 +292,7 @@ async function stopServer(server: HostingServer) {
 
 function deleteServer(server: HostingServer) {
 	serverToDelete.value = server
-	deleteModal.value?.show()
+	deleteModal.value?.show(server.name)
 }
 
 async function confirmDeleteServer() {
@@ -597,12 +588,6 @@ onUnmounted(() => {
 				</div>
 			</div>
 		</NewModal>
-		<ConfirmModal
-			ref="deleteModal"
-			:title="formatMessage(messages.deleteTitle)"
-			:description="formatMessage(messages.deleteDescription, { name: serverToDelete?.name ?? '' })"
-			:proceed-label="formatMessage(commonMessages.deleteLabel)"
-			@proceed="confirmDeleteServer"
-		/>
+		<DeleteServerModal ref="deleteModal" @confirm="confirmDeleteServer" />
 	</div>
 </template>

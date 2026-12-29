@@ -12,6 +12,7 @@ export type HostingServer = {
 	software: string
 	mc_version: string
 	port: number
+	memory_mb: number
 	running: boolean
 	address: string | null
 	tunnel_error: string | null
@@ -49,7 +50,19 @@ export type HostingSearchHit = {
 	description: string
 	icon_url: string | null
 	downloads: number
+	followers: number
 	author: string | null
+	categories: string[]
+	display_categories: string[]
+	environment: string[]
+	date_created: string | null
+	date_modified: string | null
+	color: number | null
+}
+
+export type HostingSearchResults = {
+	hits: HostingSearchHit[]
+	total_hits: number
 }
 
 function normalizeErrorMessage(raw: string): string {
@@ -139,6 +152,23 @@ export async function hostingStatus(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_status', { id })
 }
 
+export async function hostingUpdateSettings(id: string, memoryMb: number): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_update_settings', {
+		id,
+		memoryMb,
+	})
+}
+
+export async function hostingSetIcon(
+	id: string,
+	sourcePath: string | null,
+): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_set_icon', {
+		id,
+		sourcePath,
+	})
+}
+
 export async function hostingDelete(id: string): Promise<void> {
 	await invoke('plugin:hosting|hosting_delete', { id })
 }
@@ -198,10 +228,13 @@ export async function hostingContent(id: string): Promise<HostingContent> {
 export async function hostingSearchProjects(
 	id: string,
 	query: string,
-): Promise<HostingSearchHit[]> {
-	return await invoke<HostingSearchHit[]>('plugin:hosting|hosting_search_projects', {
+	options?: { sort?: 'relevance' | 'downloads'; offset?: number },
+): Promise<HostingSearchResults> {
+	return await invoke<HostingSearchResults>('plugin:hosting|hosting_search_projects', {
 		id,
 		query,
+		sort: options?.sort ?? 'relevance',
+		offset: options?.offset ?? 0,
 	})
 }
 
