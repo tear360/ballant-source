@@ -23,7 +23,7 @@ import {
 	TeleportOverflowMenu,
 	useVIntl,
 } from '@modrinth/ui'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -75,6 +75,10 @@ const messages = defineMessages({
 	connecting: {
 		id: 'hosting.local.connecting',
 		defaultMessage: 'Préparation du tunnel...',
+	},
+	tunnelUnavailable: {
+		id: 'hosting.local.tunnel-unavailable',
+		defaultMessage: 'Tunnel indisponible',
 	},
 	copied: { id: 'hosting.local.copied', defaultMessage: 'Adresse copiée' },
 	copy: { id: 'hosting.local.copy', defaultMessage: 'Copier l’adresse' },
@@ -250,17 +254,22 @@ async function createServer() {
 	if (!name.value.trim() || !mcVersion.value) return
 	creating.value = true
 	creationProgress.value = { stage: 'preparing' }
+	let created = false
 	try {
 		await hostingCreate(name.value, software.value, mcVersion.value, (progress) => {
 			creationProgress.value = progress
 		})
-		modal.value?.hide()
+		created = true
 		await refresh()
 	} catch (e) {
 		createError.value = cleanError(e)
 	} finally {
 		creating.value = false
 		creationProgress.value = null
+		if (created) {
+			await nextTick()
+			modal.value?.hide()
+		}
 	}
 }
 
@@ -390,7 +399,14 @@ onUnmounted(() => {
 					@click="openServer(server)"
 				>
 					<div class="flex items-start gap-3">
+						<img
+							v-if="server.icon"
+							:src="server.icon"
+							alt=""
+							class="size-11 shrink-0 rounded-xl bg-button-bg object-cover"
+						/>
 						<div
+							v-else
 							class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-button-bg transition-colors"
 						>
 							<ServerStackIcon class="size-6 text-brand" />
@@ -418,8 +434,19 @@ onUnmounted(() => {
 							<code class="min-w-0 truncate font-mono text-sm text-contrast">
 								localhost:{{ server.port }}
 							</code>
-							<span class="text-xs text-secondary">
-								{{ server.address ?? (server.running ? formatMessage(messages.connecting) : '') }}
+							<span
+								class="text-xs"
+								:class="server.tunnel_error ? 'text-red' : 'text-secondary'"
+								:title="server.tunnel_error ?? undefined"
+							>
+								{{
+									server.address ??
+									(server.running
+										? server.tunnel_error
+											? formatMessage(messages.tunnelUnavailable)
+											: formatMessage(messages.connecting)
+										: '')
+								}}
 							</span>
 						</div>
 					</div>

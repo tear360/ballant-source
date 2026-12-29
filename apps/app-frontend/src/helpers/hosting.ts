@@ -15,6 +15,7 @@ export type HostingServer = {
 	running: boolean
 	address: string | null
 	tunnel_error: string | null
+	icon: string | null
 }
 
 export type HostingFileEntry = {
@@ -39,6 +40,16 @@ export type HostingContent = {
 	kind: string | null
 	dir: string | null
 	files: HostingFileEntry[]
+}
+
+export type HostingSearchHit = {
+	project_id: string
+	slug: string | null
+	title: string
+	description: string
+	icon_url: string | null
+	downloads: number
+	author: string | null
 }
 
 function normalizeErrorMessage(raw: string): string {
@@ -116,6 +127,10 @@ export async function hostingStart(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_start', { id })
 }
 
+export async function hostingRetryTunnel(id: string): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_retry_tunnel', { id })
+}
+
 export async function hostingStop(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_stop', { id })
 }
@@ -156,8 +171,38 @@ export async function hostingDeletePath(id: string, path: string): Promise<void>
 	await invoke('plugin:hosting|hosting_delete_path', { id, path })
 }
 
+export async function hostingCreateFile(id: string, path: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_create_file', { id, path })
+}
+
+export async function hostingCreateDir(id: string, path: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_create_dir', { id, path })
+}
+
+export async function hostingRenamePath(id: string, from: string, to: string): Promise<void> {
+	await invoke('plugin:hosting|hosting_rename_path', { id, from, to })
+}
+
+export async function hostingUploadFile(
+	id: string,
+	path: string,
+	sourcePath: string,
+): Promise<void> {
+	await invoke('plugin:hosting|hosting_upload_file', { id, path, sourcePath })
+}
+
 export async function hostingContent(id: string): Promise<HostingContent> {
 	return await invoke<HostingContent>('plugin:hosting|hosting_content', { id })
+}
+
+export async function hostingSearchProjects(
+	id: string,
+	query: string,
+): Promise<HostingSearchHit[]> {
+	return await invoke<HostingSearchHit[]>('plugin:hosting|hosting_search_projects', {
+		id,
+		query,
+	})
 }
 
 export async function hostingAddContent(id: string, sourcePath: string): Promise<void> {

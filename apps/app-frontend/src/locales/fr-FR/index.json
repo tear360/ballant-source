@@ -276,10 +276,10 @@
     "message": "Actions du projet"
   },
   "app.browse.project-type.data-packs": {
-    "message": "Packs de données"
+    "message": "Datapacks"
   },
   "app.browse.project-type.modpacks": {
-    "message": "Packs de mods"
+    "message": "Modpacks"
   },
   "app.browse.project-type.mods": {
     "message": "Mods"
@@ -369,7 +369,7 @@
     "message": "Installation de l'instance"
   },
   "app.download-manager.modpack": {
-    "message": "Pack de mods"
+    "message": "Modpacks"
   },
   "app.download-manager.modpack-installation": {
     "message": "Installation du modpack"
@@ -1107,7 +1107,7 @@
     "message": "Personnaliser"
   },
   "app.library.filter.instance-type.modpack": {
-    "message": "Pack de mods"
+    "message": "Modpacks"
   },
   "app.library.filter.instance-type.server": {
     "message": "Serveur"
@@ -3216,7 +3216,7 @@
     "message": "Choisissez la source des barres d'action"
   },
   "app.settings.synced-options.choose-sync-source.data-packs-title": {
-    "message": "Choisir la source des packs de données"
+    "message": "Choisir la source des datapacks"
   },
   "app.settings.synced-options.choose-sync-source.game-settings-description": {
     "message": "Choisissez l'instance de laquelle copier vos paramètres de jeu. Ces paramètres sont utilisés uniquement pour la synchronisation initiale, et vous pouvez les modifier depuis n'importe quelle instance par la suite."
@@ -3267,13 +3267,13 @@
     "message": "Utiliser la même barre d'inventaire créatif à travers vos instances."
   },
   "app.settings.synced-options.data-packs": {
-    "message": "Synchroniser les packs de données"
+    "message": "Synchroniser les datapacks"
   },
   "app.settings.synced-options.data-packs.description": {
-    "message": "Utiliser le même pack de données dans toutes vos instances"
+    "message": "Utiliser le même datapack dans toutes vos instances"
   },
   "app.settings.synced-options.data-packs.none-synced-yet": {
-    "message": "Vous n'avez pas encore synchronisé de pack de données"
+    "message": "Vous n'avez pas encore synchronisé de datapack"
   },
   "app.settings.synced-options.edit.no-instances": {
     "message": "Ajouter une instance avant de modifier les données synchronisées."
@@ -3696,7 +3696,7 @@
     "message": "Salut, utilisateur de Ballant !"
   },
   "app.sync-instances-update.choose-source.data-packs": {
-    "message": "Choisissez de quelle instance copier vos packs de données. Ces packs ne sont utilisés que pour la synchronisation initiale, et vous pourrez les modifier depuis n'importe quelle instance par la suite."
+    "message": "Choisissez de quelle instance copier vos datapacks. Ces datapacks ne sont utilisés que pour la synchronisation initiale, et vous pourrez les modifier depuis n'importe quelle instance par la suite."
   },
   "app.sync-instances-update.choose-source.resource-packs": {
     "message": "Choisissez de quelle instance copier vos packs de ressources. Ces packs ne sont utilisés que pour la synchronisation initiale, et vous pourrez les modifier depuis n'importe quelle instance par la suite."
@@ -4212,7 +4212,7 @@
     "message": "Utilisation des paramètres personnalisés pour cette instance"
   },
   "instance.settings.synced-options.data-packs.disabled": {
-    "message": "La synchronisation des packs de données est désactivée dans les paramètres de l'application."
+    "message": "La synchronisation des datapacks est désactivée dans les paramètres de l'application."
   },
   "instance.settings.synced-options.resource-packs.disabled": {
     "message": "La synchronisation des packs de ressources est désactivée dans les paramètres de l'application."
@@ -4446,7 +4446,7 @@
     "message": "barres d'accès rapide créatives enregistrées"
   },
   "instance.settings.tabs.synced-options.list.data-packs": {
-    "message": "packs de données"
+    "message": "datapacks"
   },
   "instance.settings.tabs.synced-options.list.game-settings": {
     "message": "paramètres du jeu"
@@ -4485,10 +4485,10 @@
     "message": "Utiliser vos barres d'accès rapide créatives synchronisées dans cette instance."
   },
   "instance.settings.tabs.synced-options.sync-data-packs": {
-    "message": "Synchroniser les packs de données"
+    "message": "Synchroniser les datapacks"
   },
   "instance.settings.tabs.synced-options.sync-data-packs.description": {
-    "message": "Utiliser vos packs de données synchronisés dans cette instance."
+    "message": "Utiliser vos datapacks synchronisés dans cette instance."
   },
   "instance.settings.tabs.synced-options.sync-game-settings": {
     "message": "Synchroniser les paramètres du jeu"

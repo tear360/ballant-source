@@ -909,7 +909,7 @@
     "defaultMessage": "Parcourir le contenu"
   },
   "content.page-layout.empty.browse-type": {
-    "defaultMessage": "Parcourir les {contentType, select, mod {mods} plugin {plugins} resourcepack {packs de ressources} datapack {packs de données} shader {shaders} other {contenus}}"
+    "defaultMessage": "Parcourir les {contentType, select, mod {mods} plugin {plugins} resourcepack {packs de ressources} datapack {datapacks} shader {shaders} other {contenus}}"
   },
   "content.page-layout.empty.no-content-installed": {
     "defaultMessage": "Aucun contenu installé"
@@ -918,13 +918,13 @@
     "defaultMessage": "Aucun contenu en plus installé"
   },
   "content.page-layout.empty.no-type-installed": {
-    "defaultMessage": "Aucun {contentType, select, mod {mod} plugin {plugin} resourcepack {pack de ressources} datapack {pack de données} shader {shader} other {contenu}} installé"
+    "defaultMessage": "Aucun {contentType, select, mod {mod} plugin {plugin} resourcepack {pack de ressources} datapack {datapack} shader {shader} other {contenu}} installé"
   },
   "content.page-layout.empty.projects-hint": {
     "defaultMessage": "Téléversez ou parcourez du contenu pour commencer."
   },
   "content.page-layout.empty.type-hint": {
-    "defaultMessage": "Téléversez ou parcourez des {contentType, select, mod {mods} plugin {plugins} resourcepack {packs de ressources} datapack {packs de données} shader {shaders} other {contenus}} pour commencer."
+    "defaultMessage": "Téléversez ou parcourez des {contentType, select, mod {mods} plugin {plugins} resourcepack {packs de ressources} datapack {datapacks} shader {shaders} other {contenus}} pour commencer."
   },
   "content.page-layout.failed-to-load": {
     "defaultMessage": "Impossible de charger le contenu"
@@ -4302,7 +4302,7 @@
     "defaultMessage": "{count, plural, one {Data Pack} other {Data Packs}}"
   },
   "project-type.datapack.category": {
-    "defaultMessage": "Packs de données"
+    "defaultMessage": "Datapacks"
   },
   "project-type.datapack.lowercase": {
     "defaultMessage": "{count, plural, one {data pack} other {data pack}}"
@@ -7605,7 +7605,7 @@
     "defaultMessage": "Facturation et abonnements"
   },
   "settings.display.project-list-layouts.datapack": {
-    "defaultMessage": "Page des packs de données"
+    "defaultMessage": "Page des datapacks"
   },
   "settings.display.project-list-layouts.description": {
     "defaultMessage": "Sélectionnez votre disposition préférée pour chaque page affichant des listes de projets."
@@ -8364,7 +8364,7 @@
     "defaultMessage": "Canvas"
   },
   "tag.loader.datapack": {
-    "defaultMessage": "Pack de données"
+    "defaultMessage": "Datapack"
   },
   "tag.loader.fabric": {
     "defaultMessage": "Fabric"

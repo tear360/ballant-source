@@ -1,5 +1,7 @@
 use crate::api::Result;
 use anyhow::{anyhow, Context};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -31,6 +33,7 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_create,
             hosting_delete,
             hosting_start,
+            hosting_retry_tunnel,
             hosting_stop,
             hosting_status,
             hosting_logs,
@@ -39,8 +42,13 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_files,
             hosting_read_file,
             hosting_write_file,
+            hosting_create_file,
+            hosting_create_dir,
+            hosting_rename_path,
+            hosting_upload_file,
             hosting_delete_path,
             hosting_content,
+            hosting_search_projects,
             hosting_add_content,
             hosting_install_project,
         ])
@@ -71,6 +79,7 @@ pub struct HostingServerView {
     pub running: bool,
     pub address: Option<String>,
     pub tunnel_error: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,6 +108,17 @@ pub struct ContentView {
     pub kind: Option<String>,
     pub dir: Option<String>,
     pub files: Vec<FileEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ModrinthSearchHit {
+    pub project_id: String,
+    pub slug: Option<String>,
+    pub title: String,
+    pub description: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -415,13 +435,76 @@ fn ssh_program() -> PathBuf {
     }
 }
 
-fn parse_tunnel_address(line: &str, address: &mut Option<String>) {
-    let Some(index) = line.find("tcp://") else { return };
-    let rest = line[index + "tcp://".len()..].trim();
-    let addr = rest.split_whitespace().next().unwrap_or("").trim_end_matches('/');
-    if !addr.is_empty() {
-        *address = Some(addr.to_string());
+fn strip_terminal_codes(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(character) = chars.next() {
+        if character == '\u{1b}' {
+            match chars.peek() {
+                Some('[') => {
+                    chars.next();
+                    for next in chars.by_ref() {
+                        if ('@'..='~').contains(&next) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    chars.next();
+                    while let Some(next) = chars.next() {
+                        if next == '\u{7}' {
+                            break;
+                        }
+                        if next == '\u{1b}' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                Some(_) => {
+                    chars.next();
+                }
+                None => {}
+            }
+        } else if character != '\r' {
+            out.push(character);
+        }
     }
+    out
+}
+
+fn parse_tunnel_address(line: &str, address: &mut Option<String>) {
+    let cleaned = strip_terminal_codes(line);
+    let Some(index) = cleaned.find("tcp://") else { return };
+    let rest = &cleaned[index + "tcp://".len()..];
+    let host: String = rest
+        .chars()
+        .take_while(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '.' | ':' | '_')
+        })
+        .collect();
+    if host.contains(':') {
+        *address = Some(host);
+    }
+}
+
+fn tunnel_line_is_error(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_lowercase();
+    lower.starts_with("ssh:")
+        || lower.contains("error")
+        || lower.contains("denied")
+        || lower.contains("failed")
+        || lower.contains("refused")
+        || lower.contains("timed out")
+        || lower.contains("timeout")
+        || lower.contains("could not resolve")
+        || lower.contains("no route")
+        || lower.contains("not known")
+        || lower.contains("broken pipe")
 }
 
 async fn start_tunnel(
@@ -431,10 +514,17 @@ async fn start_tunnel(
 ) -> anyhow::Result<Child> {
     let mut command = Command::new(ssh_program());
     command
+        .arg("-T")
+        .arg("-o")
+        .arg("BatchMode=yes")
+        .arg("-o")
+        .arg("RequestTTY=no")
         .arg("-o")
         .arg("StrictHostKeyChecking=no")
         .arg("-o")
         .arg("UserKnownHostsFile=NUL")
+        .arg("-o")
+        .arg("ConnectTimeout=8")
         .arg("-o")
         .arg("ServerAliveInterval=30")
         .arg("-o")
@@ -456,10 +546,17 @@ async fn start_tunnel(
 
     if let Some(stdout) = child.stdout.take() {
         let address = address.clone();
+        let tunnel_error = tunnel_error.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 parse_tunnel_address(&line, &mut *address.lock().await);
+                if tunnel_line_is_error(&line) {
+                    let mut error = tunnel_error.lock().await;
+                    if error.is_none() && address.lock().await.is_none() {
+                        *error = Some(line.trim().to_string());
+                    }
+                }
             }
         });
     }
@@ -470,14 +567,62 @@ async fn start_tunnel(
             let mut lines = BufReader::new(stderr).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 parse_tunnel_address(&line, &mut *address.lock().await);
-                let lower = line.to_lowercase();
-                if lower.contains("error") || lower.contains("denied") || lower.contains("failed") {
-                    *tunnel_error.lock().await = Some(line.trim().to_string());
+                if tunnel_line_is_error(&line) {
+                    let mut error = tunnel_error.lock().await;
+                    if error.is_none() && address.lock().await.is_none() {
+                        *error = Some(line.trim().to_string());
+                    }
                 }
             }
         });
     }
     Ok(child)
+}
+
+async fn wait_for_tunnel(
+    address: &Arc<Mutex<Option<String>>>,
+    tunnel_error: &Arc<Mutex<Option<String>>>,
+    tunnel: &mut Option<Child>,
+) {
+    for _ in 0..30 {
+        if address.lock().await.is_some() {
+            return;
+        }
+        if tunnel_error.lock().await.is_some() {
+            break;
+        }
+        let exited = tunnel
+            .as_mut()
+            .and_then(|child| child.try_wait().ok().flatten());
+        if let Some(status) = exited {
+            let mut error = tunnel_error.lock().await;
+            if error.is_none() {
+                *error = Some(match status.code() {
+                    Some(code) => format!("Le tunnel SSH s'est arrêté (code {code})."),
+                    None => "Le tunnel SSH s'est arrêté.".to_string(),
+                });
+            }
+            *tunnel = None;
+            break;
+        }
+        if tunnel.is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    if address.lock().await.is_none() {
+        if let Some(mut child) = tunnel.take() {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+        }
+        let mut error = tunnel_error.lock().await;
+        if error.is_none() {
+            *error = Some(
+                "Le tunnel n'a pas répondu à temps. Réessaie de démarrer le serveur."
+                    .to_string(),
+            );
+        }
+    }
 }
 
 async fn stop_entry(mut entry: RunningServer) {
@@ -500,7 +645,17 @@ async fn stop_all() {
     }
 }
 
-async fn view_for(server: LocalServer) -> HostingServerView {
+async fn read_server_icon(dir: &Path) -> Option<String> {
+    let path = dir.join("server-icon.png");
+    let meta = tokio::fs::metadata(&path).await.ok()?;
+    if !meta.is_file() || meta.len() == 0 || meta.len() > 512 * 1024 {
+        return None;
+    }
+    let bytes = tokio::fs::read(&path).await.ok()?;
+    Some(format!("data:image/png;base64,{}", BASE64.encode(bytes)))
+}
+
+async fn view_for(dir: &Path, server: LocalServer) -> HostingServerView {
     let id = server.id.clone();
     let (dead_entry, handles) = {
         let mut map = RUNNING.lock().await;
@@ -525,6 +680,7 @@ async fn view_for(server: LocalServer) -> HostingServerView {
         ),
         None => (false, None, None),
     };
+    let icon = read_server_icon(dir).await;
     HostingServerView {
         id: server.id,
         name: server.name,
@@ -534,6 +690,7 @@ async fn view_for(server: LocalServer) -> HostingServerView {
         running,
         address,
         tunnel_error,
+        icon,
     }
 }
 
@@ -782,7 +939,8 @@ pub async fn hosting_list() -> Result<Vec<HostingServerView>> {
     let servers = load_servers(&root).await;
     let mut views = Vec::with_capacity(servers.len());
     for server in servers {
-        views.push(view_for(server).await);
+        let dir = root.join("servers").join(&server.id);
+        views.push(view_for(&dir, server).await);
     }
     Ok(views)
 }
@@ -975,7 +1133,7 @@ pub async fn hosting_create(
     servers.push(server.clone());
     save_servers(&root, &servers).await?;
 
-    Ok(view_for(server).await)
+    Ok(view_for(&dir, server).await)
 }
 
 #[tauri::command]
@@ -991,7 +1149,7 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
             Some(true) => map.remove(&id),
             Some(false) => {
                 drop(map);
-                return Ok(view_for(server).await);
+                return Ok(view_for(&dir, server).await);
             }
             None => None,
         }
@@ -1045,13 +1203,14 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
 
     let address = Arc::new(Mutex::new(None::<String>));
     let tunnel_error = Arc::new(Mutex::new(None::<String>));
-    let tunnel = match start_tunnel(server.port, address.clone(), tunnel_error.clone()).await {
+    let mut tunnel = match start_tunnel(server.port, address.clone(), tunnel_error.clone()).await {
         Ok(tunnel) => Some(tunnel),
         Err(error) => {
             *tunnel_error.lock().await = Some(error.to_string());
             None
         }
     };
+    wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
 
     RUNNING.lock().await.insert(
         id.clone(),
@@ -1065,15 +1224,44 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
         },
     );
 
-    // Wait a short time for the public address to appear.
-    for _ in 0..30 {
-        if address.lock().await.is_some() || tunnel_error.lock().await.is_some() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-    }
+    Ok(view_for(&dir, server).await)
+}
 
-    Ok(view_for(server).await)
+#[tauri::command]
+pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
+    let (dir, server) = find_server(&id).await?;
+    let (address, tunnel_error, old_tunnel) = {
+        let mut map = RUNNING.lock().await;
+        let Some(entry) = map.get_mut(&id) else {
+            return Err(anyhow!("Le serveur n'est pas démarré").into());
+        };
+        let old = entry.tunnel.take();
+        *entry.address.lock().await = None;
+        *entry.tunnel_error.lock().await = None;
+        (entry.address.clone(), entry.tunnel_error.clone(), old)
+    };
+    if let Some(mut child) = old_tunnel {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+    }
+    let mut tunnel = match start_tunnel(server.port, address.clone(), tunnel_error.clone()).await {
+        Ok(tunnel) => Some(tunnel),
+        Err(error) => {
+            *tunnel_error.lock().await = Some(error.to_string());
+            None
+        }
+    };
+    wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
+    let mut map = RUNNING.lock().await;
+    if let Some(entry) = map.get_mut(&id) {
+        entry.tunnel = tunnel.take();
+    }
+    drop(map);
+    if let Some(mut child) = tunnel {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+    }
+    Ok(view_for(&dir, server).await)
 }
 
 #[tauri::command]
@@ -1082,14 +1270,14 @@ pub async fn hosting_stop(id: String) -> Result<HostingServerView> {
     if let Some(entry) = entry {
         stop_entry(entry).await;
     }
-    let (_, server) = find_server(&id).await?;
-    Ok(view_for(server).await)
+    let (dir, server) = find_server(&id).await?;
+    Ok(view_for(&dir, server).await)
 }
 
 #[tauri::command]
 pub async fn hosting_status(id: String) -> Result<HostingServerView> {
-    let (_, server) = find_server(&id).await?;
-    Ok(view_for(server).await)
+    let (dir, server) = find_server(&id).await?;
+    Ok(view_for(&dir, server).await)
 }
 
 fn clear_readonly_recursive(path: &Path) {
@@ -1276,6 +1464,92 @@ pub async fn hosting_write_file(id: String, path: String, content: String) -> Re
 }
 
 #[tauri::command]
+pub async fn hosting_create_file(id: String, path: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let target = dir.join(rel);
+    if target.exists() {
+        return Err(anyhow!("Ce fichier existe déjà").into());
+    }
+    if let Some(parent) = target.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    tokio::fs::write(target, "").await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_create_dir(id: String, path: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let target = dir.join(rel);
+    if target.exists() {
+        return Err(anyhow!("Ce dossier existe déjà").into());
+    }
+    tokio::fs::create_dir_all(target).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_rename_path(id: String, from: String, to: String) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel_from = safe_rel_path(&from)?;
+    let rel_to = safe_rel_path(&to)?;
+    if rel_from.as_os_str().is_empty() || rel_to.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let source = dir.join(rel_from);
+    let target = dir.join(rel_to);
+    if !source.exists() {
+        return Err(anyhow!("Élément introuvable").into());
+    }
+    if target.exists() {
+        return Err(anyhow!("Un élément avec ce nom existe déjà").into());
+    }
+    if let Some(parent) = target.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    tokio::fs::rename(&source, &target)
+        .await
+        .context("renommage échoué")?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_upload_file(
+    id: String,
+    path: String,
+    source_path: String,
+) -> Result<()> {
+    let (dir, _) = find_server(&id).await?;
+    let rel = safe_rel_path(&path)?;
+    if rel.as_os_str().is_empty() {
+        return Err(anyhow!("Chemin invalide").into());
+    }
+    let source = PathBuf::from(source_path);
+    let meta = tokio::fs::metadata(&source)
+        .await
+        .context("fichier introuvable")?;
+    if !meta.is_file() {
+        return Err(anyhow!("Fichier invalide").into());
+    }
+    let target = dir.join(rel);
+    if let Some(parent) = target.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    tokio::fs::copy(&source, &target)
+        .await
+        .context("envoi du fichier échoué")?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn hosting_delete_path(id: String, path: String) -> Result<()> {
     let (dir, _) = find_server(&id).await?;
     let rel = safe_rel_path(&path)?;
@@ -1345,6 +1619,72 @@ pub async fn hosting_add_content(id: String, source_path: String) -> Result<()> 
         .await
         .context("copie du fichier échouée")?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn hosting_search_projects(
+    id: String,
+    query: String,
+) -> Result<Vec<ModrinthSearchHit>> {
+    let (_, server) = find_server(&id).await?;
+    let (project_type, loaders): (&str, &[&str]) = match server.software.as_str() {
+        "fabric" => ("mod", &["fabric"]),
+        "forge" => ("mod", &["forge"]),
+        "paper" => ("plugin", &["paper"]),
+        "purpur" => ("plugin", &["purpur", "paper"]),
+        "spigot" => ("plugin", &["spigot", "bukkit"]),
+        _ => return Err(anyhow!("Ce logiciel n'accepte pas de mods ni de plugins").into()),
+    };
+    let loader_facets: Vec<String> = loaders
+        .iter()
+        .map(|loader| format!("categories:{loader}"))
+        .collect();
+    let facets = serde_json::json!([
+        [format!("project_type:{project_type}")],
+        [format!("versions:{}", server.mc_version)],
+        loader_facets
+    ])
+    .to_string();
+    let mut url = reqwest::Url::parse("https://api.modrinth.com/v2/search")?;
+    let trimmed = query.trim();
+    url.query_pairs_mut()
+        .append_pair("query", trimmed)
+        .append_pair("limit", "20")
+        .append_pair(
+            "index",
+            if trimmed.is_empty() {
+                "downloads"
+            } else {
+                "relevance"
+            },
+        )
+        .append_pair("facets", &facets);
+    let response = get_json(url.as_str())
+        .await
+        .context("recherche Modrinth échouée")?;
+    let hits = response["hits"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let results = hits
+        .into_iter()
+        .filter_map(|hit| {
+            let project_id = hit["project_id"].as_str()?.to_string();
+            Some(ModrinthSearchHit {
+                project_id,
+                slug: hit["slug"].as_str().map(str::to_string),
+                title: hit["title"].as_str().unwrap_or_default().to_string(),
+                description: hit["description"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+                icon_url: hit["icon_url"].as_str().map(str::to_string),
+                downloads: hit["downloads"].as_u64().unwrap_or(0),
+                author: hit["author"].as_str().map(str::to_string),
+            })
+        })
+        .collect();
+    Ok(results)
 }
 
 #[tauri::command]
