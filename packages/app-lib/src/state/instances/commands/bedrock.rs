@@ -22,6 +22,7 @@ use crate::state::{
 
 pub const BEDROCK_GAME_VERSION: &str = "bedrock";
 pub const BEDROCK_INSTANCE_NAME: &str = "Minecraft Bedrock";
+const BEDROCK_ICON: &[u8] = include_bytes!("../../../../assets/bedrock.png");
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BedrockInstallation {
@@ -178,13 +179,26 @@ pub(crate) async fn ensure_bedrock_instance() -> crate::Result<()> {
 
             emit_instance(&instance.id, InstancePayloadType::Created).await?;
         }
+        let ids = list_bedrock_instance_ids(&state.pool).await?;
+        for instance_id in ids {
+            if let Err(error) =
+                ensure_bedrock_icon(&instance_id, &state).await
+            {
+                warn!(
+                    %instance_id,
+                    %error,
+                    "Failed to set managed Minecraft Bedrock instance icon"
+                );
+            }
+        }
     } else if !existing_ids.is_empty() {
         info!(
             "Minecraft Bedrock is no longer installed; removing managed instance"
         );
         for instance_id in existing_ids {
             if let Err(error) =
-                crate::api::instance::remove(&instance_id).await
+                crate::api::instance::remove_bedrock_instance(&instance_id)
+                    .await
             {
                 warn!(
                     %instance_id,
@@ -195,6 +209,35 @@ pub(crate) async fn ensure_bedrock_instance() -> crate::Result<()> {
         }
     }
 
+    Ok(())
+}
+
+async fn ensure_bedrock_icon(
+    instance_id: &str,
+    state: &State,
+) -> crate::Result<()> {
+    let current: Option<String> = sqlx::query_scalar(
+        "SELECT icon_path FROM instances WHERE id = ?",
+    )
+    .bind(instance_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .flatten();
+    let icon_path =
+        crate::api::instance::cache_icon_bytes(BEDROCK_ICON.to_vec()).await?;
+    if current.as_deref() == Some(icon_path.as_str()) {
+        return Ok(());
+    }
+    let modified = Utc::now().timestamp();
+    sqlx::query(
+        "UPDATE instances SET icon_path = ?, icon_config = NULL, modified = ? WHERE id = ?",
+    )
+    .bind(&icon_path)
+    .bind(modified)
+    .bind(instance_id)
+    .execute(&state.pool)
+    .await?;
+    emit_instance(instance_id, InstancePayloadType::Edited).await?;
     Ok(())
 }
 

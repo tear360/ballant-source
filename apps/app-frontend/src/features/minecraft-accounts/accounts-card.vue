@@ -131,7 +131,7 @@ import {
 } from '@/helpers/auth'
 import type { Skin } from '@/helpers/skins'
 import { get_available_skins } from '@/helpers/skins'
-import { renderSkinHead } from '@/platform/app-lib/skins/commands'
+import { renderOfflineAccountHead, renderSkinHead } from '@/platform/app-lib/skins/commands'
 
 const { formatMessage } = useVIntl()
 const { handleError } = injectNotificationManager()
@@ -145,6 +145,7 @@ type MinecraftCredential = {
 		id: string
 		name: string
 	}
+	refresh_token?: string
 }
 
 const STEVE_HEAD = 'https://launcher-files.modrinth.com/assets/steve_head.png'
@@ -158,6 +159,7 @@ const accountToRemove = ref<MinecraftCredential | null>(null)
 const defaultUser = ref<string | undefined>()
 const equippedSkin = ref<Skin | null>(null)
 const equippedHeadUrl = ref<string>()
+const offlineAccountHeads = ref<Record<string, string>>({})
 let headRequest = 0
 let skinRequest = 0
 
@@ -179,6 +181,16 @@ async function refreshAccounts() {
 	const userList = await users().catch(handleError)
 	accounts.value = Array.isArray(userList) ? [...userList] : []
 	accounts.value.sort((a, b) => (a.profile?.name ?? '').localeCompare(b.profile?.name ?? ''))
+	const offlineAccounts = accounts.value.filter((account) => account.refresh_token === 'offline')
+	const heads = await Promise.all(
+		offlineAccounts.map(async (account) => {
+			const url = await renderOfflineAccountHead(account.profile.id).catch(() => null)
+			return [account.profile.id, url] as const
+		}),
+	)
+	offlineAccountHeads.value = Object.fromEntries(
+		heads.filter((entry): entry is readonly [string, string] => !!entry[1]),
+	)
 }
 
 /** Fetching skins can wait on Mojang for a long time when offline, so the card never blocks on it. */
@@ -233,6 +245,13 @@ const selectedAccount = computed(() =>
 )
 
 const avatarUrl = computed(() => {
+	const selected = selectedAccount.value
+	if (selected?.refresh_token === 'offline') {
+		if (equippedHeadUrl.value) return equippedHeadUrl.value
+		const stored = offlineAccountHeads.value[selected.profile.id]
+		if (stored) return stored
+		return STEVE_HEAD
+	}
 	if (equippedSkin.value?.texture_key) {
 		const cachedUrl = equippedHeadUrl.value
 		if (cachedUrl) {
@@ -240,8 +259,8 @@ const avatarUrl = computed(() => {
 		}
 		return `https://mc-heads.net/avatar/${equippedSkin.value.texture_key}/128`
 	}
-	if (selectedAccount.value?.profile?.id) {
-		return `https://mc-heads.net/avatar/${selectedAccount.value.profile.id}/128`
+	if (selected?.profile?.id) {
+		return `https://mc-heads.net/avatar/${selected.profile.id}/128`
 	}
 	return STEVE_HEAD
 })
@@ -280,14 +299,13 @@ const menuOptions = computed<ButtonMenuOption[]>(() => [
 ])
 
 function getAccountAvatarUrl(account: MinecraftCredential) {
-	if (
-		account.profile.id === selectedAccount.value?.profile?.id &&
-		equippedSkin.value?.texture_key
-	) {
-		const cachedUrl = equippedHeadUrl.value
-		if (cachedUrl) {
-			return cachedUrl
-		}
+	const isSelected = account.profile.id === selectedAccount.value?.profile?.id
+	if (account.refresh_token === 'offline') {
+		if (isSelected && equippedHeadUrl.value) return equippedHeadUrl.value
+		return offlineAccountHeads.value[account.profile.id] ?? STEVE_HEAD
+	}
+	if (isSelected && equippedSkin.value?.texture_key && equippedHeadUrl.value) {
+		return equippedHeadUrl.value
 	}
 	return `https://mc-heads.net/avatar/${account.profile.id}/128`
 }

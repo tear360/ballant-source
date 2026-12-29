@@ -526,6 +526,23 @@ watch(
 
 const basePath = computed(() => `/instance/${encodeURIComponent(instanceId.value)}`)
 
+const bedrockHiddenRoutes = new Set([
+	'InstanceFiles',
+	'InstanceLogs',
+	'InstanceWorlds',
+	'InstanceScreenshots',
+	'InstanceShare',
+])
+watch(
+	[isBedrock, () => displayedInstanceRoute.value.name],
+	([bedrock, routeName]) => {
+		if (bedrock && typeof routeName === 'string' && bedrockHiddenRoutes.has(routeName)) {
+			void router.replace(basePath.value)
+		}
+	},
+	{ immediate: true },
+)
+
 /**
  * Per-route layout mode.
  * - `'scroll'` (default): the whole instance page scrolls inside `.app-viewport`. This lets
@@ -562,7 +579,7 @@ const tabs = computed(() => {
 		},
 	]
 
-	if (appSettings.showFilesTabInInstances) {
+	if (!isBedrock.value && appSettings.showFilesTabInInstances) {
 		instanceTabs.push({
 			label: formatMessage(messages.filesTab),
 			href: `${basePath.value}/files`,
@@ -586,11 +603,13 @@ const tabs = computed(() => {
 		})
 	}
 
-	instanceTabs.push({
-		label: formatMessage(messages.logsTab),
-		href: `${basePath.value}/logs`,
-		icon: TerminalSquareIcon,
-	})
+	if (!isBedrock.value) {
+		instanceTabs.push({
+			label: formatMessage(messages.logsTab),
+			href: `${basePath.value}/logs`,
+			icon: TerminalSquareIcon,
+		})
+	}
 
 	if (showShareTab.value) {
 		instanceTabs.push({

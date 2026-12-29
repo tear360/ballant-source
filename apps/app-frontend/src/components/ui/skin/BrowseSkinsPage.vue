@@ -25,18 +25,12 @@
 				:aria-label="formatMessage(messages.searchPlaceholder)"
 				:placeholder="formatMessage(messages.searchPlaceholder)"
 			/>
-			<select
+			<SelectMenu
 				v-model="order"
-				class="h-10 rounded-xl border border-surface-5 bg-surface-2 px-3 text-sm font-medium text-contrast outline-none"
-				:aria-label="formatMessage(messages.sortLabel)"
-				@change="reload"
-			>
-				<option value="trending_24h">{{ formatMessage(messages.sortTrending24h) }}</option>
-				<option value="trending_7d">{{ formatMessage(messages.sortTrending7d) }}</option>
-				<option value="trending_30d">{{ formatMessage(messages.sortTrending30d) }}</option>
-				<option value="most_used">{{ formatMessage(messages.sortMostUsed) }}</option>
-				<option value="latest">{{ formatMessage(messages.sortLatest) }}</option>
-			</select>
+				:options="sortOptions"
+				:icon="ArrowUpDownIcon"
+				:label="formatMessage(messages.sortLabel)"
+			/>
 		</div>
 
 		<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.sourceNote) }}</p>
@@ -116,16 +110,24 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeftIcon, CheckIcon, SearchIcon, SpinnerIcon } from '@modrinth/assets'
+import {
+	ArrowLeftIcon,
+	ArrowUpDownIcon,
+	CheckIcon,
+	SearchIcon,
+	SpinnerIcon,
+} from '@modrinth/assets'
 import {
 	Button,
 	commonMessages,
 	defineMessages,
 	injectNotificationManager,
 	Input,
+	SelectMenu,
+	type SelectMenuOption,
 	useVIntl,
 } from '@modrinth/ui'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import {
 	browse_online_skins,
@@ -212,8 +214,17 @@ const emit = defineEmits<{
 const { formatMessage } = useVIntl()
 const { addNotification } = injectNotificationManager()
 
+type SkinOrder = 'trending_24h' | 'trending_7d' | 'trending_30d' | 'most_used' | 'latest'
+
 const search = ref('')
-const order = ref('trending_24h')
+const order = ref<SkinOrder>('trending_24h')
+const sortOptions = computed<SelectMenuOption<SkinOrder>[]>(() => [
+	{ value: 'trending_24h', label: formatMessage(messages.sortTrending24h) },
+	{ value: 'trending_7d', label: formatMessage(messages.sortTrending7d) },
+	{ value: 'trending_30d', label: formatMessage(messages.sortTrending30d) },
+	{ value: 'most_used', label: formatMessage(messages.sortMostUsed) },
+	{ value: 'latest', label: formatMessage(messages.sortLatest) },
+])
 const skins = ref<OnlineSkin[]>([])
 const previews = reactive<Record<string, string>>({})
 const loading = ref(false)
@@ -303,6 +314,10 @@ async function importSkin(skin: OnlineSkin) {
 		importingId.value = null
 	}
 }
+
+watch(order, () => {
+	reload()
+})
 
 onMounted(() => {
 	reload()

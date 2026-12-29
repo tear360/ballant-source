@@ -140,20 +140,46 @@ pub async fn set_synced_option(
 #[tracing::instrument]
 pub async fn remove(instance_id: &str) -> crate::Result<()> {
     let state = State::get().await?;
+    if crate::state::instances::commands::is_bedrock_instance(
+        instance_id,
+        &state.pool,
+    )
+    .await?
+    {
+        return Err(ErrorKind::InputError(
+            "Minecraft Bedrock instances cannot be deleted".to_string(),
+        )
+        .into());
+    }
+    remove_inner(instance_id, &state).await
+}
+
+#[tracing::instrument]
+pub(crate) async fn remove_bedrock_instance(
+    instance_id: &str,
+) -> crate::Result<()> {
+    let state = State::get().await?;
+    remove_inner(instance_id, &state).await
+}
+
+async fn remove_inner(
+    instance_id: &str,
+    state: &State,
+) -> crate::Result<()> {
     let instance =
         instance_rows::get_instance_display_info(instance_id, &state.pool)
             .await?;
     let _install_guards =
         crate::install::runner::cancel_jobs_for_instance_deletion(
             instance_id,
-            &state,
+            state,
         )
         .await?;
     if instance_rows::get_instance_by_id(instance_id, &state.pool)
         .await?
         .is_some()
     {
-        crate::state::remove_instance(instance_id, &state).await?;
+        crate::state::remove_instance(instance_id, state).await?;
     }
     crate::state::hidden_instances::forget_instance(instance_id, &state.pool)
         .await?;

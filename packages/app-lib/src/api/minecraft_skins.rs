@@ -98,6 +98,33 @@ pub use rendering::{
     render_skin_preview,
 };
 
+/// Renders the stored head image of an offline account's equipped skin, if it has one.
+#[tracing::instrument]
+pub async fn render_offline_account_head(
+    profile_id: Uuid,
+) -> crate::Result<Option<std::path::PathBuf>> {
+    let state = State::get().await?;
+    let Some((meta, texture)) =
+        offline::read_offline_equipped(&state, profile_id).await?
+    else {
+        return Ok(None);
+    };
+    let Some(texture) = png_util::blob_to_data_url(&texture) else {
+        return Ok(None);
+    };
+    let skin = Skin {
+        texture_key: meta.texture_key.into(),
+        name: None,
+        section: None,
+        variant: meta.variant,
+        cape_id: None,
+        texture,
+        source: SkinSource::Custom,
+        is_equipped: true,
+    };
+    Ok(Some(render_skin_head(&skin).await?))
+}
+
 const SKIN_CHANGE_DEBOUNCE: Duration = Duration::from_secs(10);
 
 static PENDING_SKIN_CHANGE: LazyLock<Mutex<PendingSkinChangeState>> =

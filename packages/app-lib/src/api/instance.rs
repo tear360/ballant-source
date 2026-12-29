@@ -67,6 +67,7 @@ pub(crate) use self::icon::{
 pub use self::install::{get_optimal_jre_key, get_recommended_java_version};
 pub(crate) use self::lifecycle::create;
 pub use self::lifecycle::{edit, remove, set_synced_option};
+pub(crate) use self::lifecycle::remove_bedrock_instance;
 pub use self::paths::{get_full_path, get_mod_full_path};
 pub use self::projects::{
     InstallProjectWithDependenciesRequest, add_project_from_path,

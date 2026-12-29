@@ -26,6 +26,7 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             get_dragged_skin_data,
             render_skin_preview,
             render_skin_head,
+            render_offline_account_head,
             get_skin_ears,
             browse_online_skins,
             get_online_skin_preview,
@@ -179,6 +180,17 @@ pub async fn render_skin_preview(
 pub async fn render_skin_head(skin: Skin) -> Result<String> {
     let path = minecraft_skins::render_skin_head(&skin).await?;
     Ok(tauri_convert_file_src(&path)?.to_string())
+}
+
+/// `invoke('plugin:minecraft-skins|render_offline_account_head', profile_id)`
+#[tauri::command]
+pub async fn render_offline_account_head(
+    profile_id: uuid::Uuid,
+) -> Result<Option<String>> {
+    Ok(match minecraft_skins::render_offline_account_head(profile_id).await? {
+        Some(path) => Some(tauri_convert_file_src(&path)?.to_string()),
+        None => None,
+    })
 }
 
 /// `invoke('plugin:minecraft-skins|get_skin_ears', texture, slim)`

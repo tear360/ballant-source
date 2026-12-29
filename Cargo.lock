@@ -9741,7 +9741,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "swift-rs"
-version = "1.0.9"
+version = "1.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cefd87076fd385308ee4aff597256c902f1fbb4d031de1558efc12f8ffefadd9"
 dependencies = [
@@ -10414,7 +10414,7 @@ dependencies = [
 
 [[package]]
 name = "theseus"
-version = "1.0.9"
+version = "1.0.10"
 dependencies = [
  "anyhow",
  "ariadne",
@@ -10514,7 +10514,7 @@ dependencies = [
 
 [[package]]
 name = "theseus_gui"
-version = "1.0.9"
+version = "1.0.10"
 dependencies = [
  "aes-gcm 0.11.1",
  "anyhow",

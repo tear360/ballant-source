@@ -1332,7 +1332,6 @@ watch(
 )
 
 onMounted(async () => {
-	void loadHostingDomain()
 	await refreshStatus()
 	await loadLogs()
 	statusTimer = setInterval(refreshStatus, 3000)

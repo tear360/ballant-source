@@ -13,6 +13,11 @@ export function renderSkinHead(skin: Skin): Promise<string> {
 	return invoke('plugin:minecraft-skins|render_skin_head', { skin })
 }
 
+/** Returns the stored head image of an offline account's equipped skin, if it has one. */
+export function renderOfflineAccountHead(profileId: string): Promise<string | null> {
+	return invoke('plugin:minecraft-skins|render_offline_account_head', { profileId })
+}
+
 /** Resolves to `null` if the texture has no Ears data. */
 export function getSkinEars(texture: string, slim: boolean): Promise<SkinEarsData | null> {
 	return invoke('plugin:minecraft-skins|get_skin_ears', { texture, slim })

@@ -31,6 +31,7 @@
 			<template v-if="!hasUninstalledSelection">
 				<FloatingActionBarDivider />
 				<Button
+					v-if="deletableInstanceIds.length > 0"
 					v-tooltip="deleting ? formatMessage(messages.deleting) : undefined"
 					type="quiet"
 					color="red"
@@ -73,7 +74,7 @@
 	</FloatingActionBar>
 	<ConfirmDeleteInstanceModal
 		ref="confirmDeleteModal"
-		:instances="selectedInstances"
+		:instances="deletableSelectedInstances"
 		@delete="deleteSelectedInstances"
 	/>
 </template>
@@ -137,6 +138,14 @@ const removingFromGroup = ref(false)
 const selectedInstanceCount = computed(() => selectedLibraryInstances.value.size)
 const selectedInstances = computed(() =>
 	instances.value.filter((instance) => selectedInstanceIds.value.has(instance.id)),
+)
+const deletableInstanceIds = computed(() =>
+	selectedInstances.value
+		.filter((instance) => instance.game_version !== 'bedrock')
+		.map((instance) => instance.id),
+)
+const deletableSelectedInstances = computed(() =>
+	selectedInstances.value.filter((instance) => instance.game_version !== 'bedrock'),
 )
 const selectedGroupedInstances = computed(() =>
 	[...selectedLibraryInstances.value.values()].flatMap((selection) => {
@@ -264,7 +273,7 @@ async function deleteSelectedInstances() {
 	if (busy.value || selectedInstanceCount.value === 0) return
 
 	const deletedInstanceIds = new Set(
-		await deleteMutation.mutateAsync([...selectedInstanceIds.value]).catch(() => []),
+		await deleteMutation.mutateAsync(deletableInstanceIds.value).catch(() => []),
 	)
 	setSelectedLibraryInstances(
 		[...selectedLibraryInstances.value.values()].filter(

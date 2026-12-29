@@ -126,6 +126,7 @@ fn main() {
                         "get_dragged_skin_data",
                         "render_skin_preview",
                         "render_skin_head",
+                        "render_offline_account_head",
                         "get_skin_ears",
                         "browse_online_skins",
                         "get_online_skin_preview",

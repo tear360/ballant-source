@@ -1,6 +1,7 @@
 import { useEventListener } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, ref, toValue, watch, type WatchSource } from 'vue'
 
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import {
 	isUninstalledSharedInstance,
 	type LibraryInstance,
@@ -40,9 +41,22 @@ export function useLibrarySelection({
 		return firstSelection ? uninstalledInstanceIds.value.has(firstSelection.instanceId) : null
 	})
 
+	const bedrockInstanceIds = computed(
+		() =>
+			new Set(
+				toValue(libraryInstances)
+					.filter(
+						(instance) =>
+							!isUninstalledSharedInstance(instance) && isBedrockInstance(instance),
+					)
+					.map((instance) => instance.id),
+			),
+	)
+
 	const canSelectLibraryInstance = (instanceId: string) =>
-		selectingUninstalledInstances.value === null ||
-		selectingUninstalledInstances.value === uninstalledInstanceIds.value.has(instanceId)
+		!bedrockInstanceIds.value.has(instanceId) &&
+		(selectingUninstalledInstances.value === null ||
+			selectingUninstalledInstances.value === uninstalledInstanceIds.value.has(instanceId))
 
 	const clearLibraryInstanceSelection = () => {
 		selectedLibraryInstances.value = new Map()
