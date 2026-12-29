@@ -1,6 +1,17 @@
 <template>
 	<ReadyTransition :pending="loading">
-		<ContentPageLayout :highlighted-item-id="highlightedItemId">
+		<div
+			v-if="isBedrockInstance(instance)"
+			class="card-surface flex flex-col gap-2 rounded-[20px] border-surface-5 p-5"
+		>
+			<p class="m-0 text-lg font-semibold text-contrast">
+				{{ formatMessage(messages.bedrockTitle) }}
+			</p>
+			<p class="m-0 text-base text-secondary">
+				{{ formatMessage(messages.bedrockDescription) }}
+			</p>
+		</div>
+		<ContentPageLayout v-else :highlighted-item-id="highlightedItemId">
 			<template #modals="{ switchVersion }">
 				<SyncedContentModal ref="syncedContentModal" />
 				<UnknownFileWarningModal
@@ -50,16 +61,33 @@
 import {
 	ConfirmDisableModal,
 	ContentPageLayout,
+	defineMessages,
 	ManagedContentModal,
 	provideContentManager,
 	ReadyTransition,
 	UnknownFileWarningModal,
+	useVIntl,
 } from '@modrinth/ui'
 import { ref } from 'vue'
 
 import ExportModal from '@/components/ui/ExportModal.vue'
 import SyncedContentModal from '@/components/ui/instance/SyncedContentModal.vue'
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import { useInstanceContentManager } from '@/features/instances/content/use-instance-content-manager'
+
+const messages = defineMessages({
+	bedrockTitle: {
+		id: 'app.instance.bedrock.title',
+		defaultMessage: 'Minecraft Bedrock',
+	},
+	bedrockDescription: {
+		id: 'app.instance.bedrock.description',
+		defaultMessage:
+			'Minecraft Bedrock is installed and updated by the Microsoft Store. This instance cannot be modified; use Play to launch the game.',
+	},
+})
+
+const { formatMessage } = useVIntl()
 
 const {
 	context,

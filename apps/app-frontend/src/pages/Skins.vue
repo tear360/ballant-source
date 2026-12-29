@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	CheckIcon,
+	CompassIcon,
 	EditIcon,
 	EyeIcon,
 	InfoIcon,
@@ -33,6 +34,7 @@ import { computedAsync } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
 import EarsModIcon from '@/assets/skins/ears-mod.png'
+import BrowseSkinsModal from '@/components/ui/skin/BrowseSkinsModal.vue'
 import EditSkinModal from '@/components/ui/skin/EditSkinModal.vue'
 import { skinMessages } from '@/components/ui/skin/messages'
 import VirtualSkinSectionList from '@/components/ui/skin/VirtualSkinSectionList.vue'
@@ -41,7 +43,7 @@ import { handleSevereError } from '@/composables/use-error.js'
 import { injectMinecraftAccounts } from '@/features/minecraft-accounts/context'
 import { deleteLegacySkinPreviewStorage } from '@/features/skins/legacy-preview-storage'
 import { check_reachable, get_default_user, login as login_flow, users } from '@/helpers/auth'
-import type { Cape, Skin, SkinTextureUrl } from '@/helpers/skins.ts'
+import type { Cape, LibrarySkin, Skin, SkinTextureUrl } from '@/helpers/skins.ts'
 import {
 	equip_skin,
 	filterDefaultSkins,
@@ -51,9 +53,11 @@ import {
 	get_available_capes,
 	get_available_skins,
 	get_dragged_skin_data,
+	get_library_skins,
 	get_normalized_skin_texture,
 	normalize_skin_texture,
 	remove_custom_skin,
+	remove_library_skin,
 	save_custom_skin,
 	set_custom_skin_order,
 } from '@/helpers/skins.ts'
@@ -220,11 +224,17 @@ const messages = defineMessages({
 		id: 'app.skins.drop-to-add',
 		defaultMessage: 'Drop a skin file to add it',
 	},
+	browseButton: {
+		id: 'app.skins.browse-button',
+		defaultMessage: 'Browse',
+	},
 })
 
 const editSkinModal = useTemplateRef('editSkinModal')
+const browseSkinsModal = useTemplateRef('browseSkinsModal')
 const skinDropTarget = useTemplateRef<HTMLElement>('skinDropTarget')
 const skinSearch = ref('')
+const librarySkins = ref<LibrarySkin[]>([])
 
 const { formatMessage } = useVIntl()
 const notifications = injectNotificationManager()
@@ -242,6 +252,7 @@ const currentUser = ref(undefined)
 const currentUserId = ref<string | undefined>(undefined)
 
 const username = computed(() => currentUser.value?.profile?.name ?? undefined)
+const isOfflineAccount = computed(() => currentUser.value?.refresh_token === 'offline')
 const selectedSkin = ref<Skin | null>(null)
 const isApplyingSkin = ref(false)
 const earsFeaturesEnabled = ref(true)
@@ -358,6 +369,7 @@ const skinNametag = computed(() => (appSettings.hideNametagSkinsPage ? undefined
 const isSkinManagementReadOnly = computed(
 	() =>
 		!!currentUser.value &&
+		!isOfflineAccount.value &&
 		(offline.value || (authServerQuery.isError.value && !authServerQuery.isLoading.value)),
 )
 const hasPendingSkinChange = computed(
@@ -370,22 +382,99 @@ let isUnmounted = false
 
 const deleteSkinModal = ref()
 const skinToDelete = ref<Skin | null>(null)
+const LIBRARY_TEXTURE_PREFIX = 'library-'
+
+function isLibrarySkin(skin: Skin) {
+	return skin.texture_key.startsWith(LIBRARY_TEXTURE_PREFIX)
+}
+
+function librarySkinToSkin(librarySkin: LibrarySkin): Skin {
+	const firstName = librarySkin.name?.split(',')[0]?.trim()
+	return {
+		texture_key: `${LIBRARY_TEXTURE_PREFIX}${librarySkin.id}`,
+		name: firstName || undefined,
+		variant: librarySkin.variant,
+		texture: librarySkin.texture,
+		source: 'custom',
+		is_equipped: false,
+	}
+}
+
+function mergeLibrarySkins(list: Skin[]) {
+	const existingKeys = new Set(list.map((skin) => skin.texture_key))
+	const existingTextures = new Set(list.map((skin) => skin.texture))
+	const extras = librarySkins.value
+		.map(librarySkinToSkin)
+		.filter(
+			(skin) => !existingKeys.has(skin.texture_key) && !existingTextures.has(skin.texture),
+		)
+	if (extras.length === 0) return list
+
+	const firstDefaultIndex = list.findIndex((skin) => skin.source === 'default')
+	if (firstDefaultIndex === -1) return [...list, ...extras]
+	return [
+		...list.slice(0, firstDefaultIndex),
+		...extras,
+		...list.slice(firstDefaultIndex),
+	]
+}
+
+async function loadLibrarySkins() {
+	try {
+		librarySkins.value = (await get_library_skins()) ?? []
+	} catch (error) {
+		console.warn('Failed to load skin library', error)
+		librarySkins.value = []
+	}
+}
+
+function onBrowseImported(librarySkin: LibrarySkin) {
+	const index = librarySkins.value.findIndex((skin) => skin.id === librarySkin.id)
+	if (index === -1) {
+		librarySkins.value = [librarySkin, ...librarySkins.value]
+	} else {
+		librarySkins.value = librarySkins.value.map((skin) =>
+			skin.id === librarySkin.id ? librarySkin : skin,
+		)
+	}
+
+	const imported = librarySkinToSkin(librarySkin)
+	skins.value = mergeLibrarySkins(
+		skins.value.map((skin) =>
+			skin.texture_key === imported.texture_key
+				? { ...imported, is_equipped: skin.is_equipped }
+				: skin,
+		),
+	)
+
+	const selectedEntry = skins.value.find(
+		(skin) => skin.texture_key === imported.texture_key || skin.texture === imported.texture,
+	)
+	if (selectedEntry && !isSkinManagementReadOnly.value) {
+		selectedSkin.value = selectedEntry
+	}
+}
 
 function confirmDeleteSkin(skin: Skin) {
-	if (isSkinManagementReadOnly.value) return
+	if (isSkinManagementReadOnly.value && !isLibrarySkin(skin)) return
 
 	skinToDelete.value = skin
 	deleteSkinModal.value?.show()
 }
 
 async function deleteSkin() {
-	if (isSkinManagementReadOnly.value) return
-
 	const deletedSkin = skinToDelete.value
 	if (!deletedSkin) return
+	if (isSkinManagementReadOnly.value && !isLibrarySkin(deletedSkin)) return
 
 	try {
-		await remove_custom_skin(deletedSkin)
+		if (isLibrarySkin(deletedSkin)) {
+			const libraryId = deletedSkin.texture_key.slice(LIBRARY_TEXTURE_PREFIX.length)
+			await remove_library_skin(libraryId)
+			librarySkins.value = librarySkins.value.filter((skin) => skin.id !== libraryId)
+		} else {
+			await remove_custom_skin(deletedSkin)
+		}
 		removeLocalSkin(deletedSkin)
 	} catch (error) {
 		handleError(error as Error)
@@ -419,10 +508,11 @@ async function loadSkins() {
 			locallyKnownEquippedSkin &&
 			!skinsMatch(loadedEquippedSkin, locallyKnownEquippedSkin)
 
-		skins.value =
+		skins.value = mergeLibrarySkins(
 			shouldPreserveKnownEquippedSkin && locallyKnownEquippedSkin
 				? mergeEquippedSkin(loadedSkins, locallyKnownEquippedSkin)
-				: loadedSkins
+				: loadedSkins,
+		)
 		selectedSkin.value = skins.value.find((s) => s.is_equipped) ?? null
 		originalSelectedSkin.value = selectedSkin.value
 	} catch (error) {
@@ -948,11 +1038,12 @@ async function checkUserChanges() {
 	}
 }
 
-await Promise.all([loadCapes(), loadCurrentUser()])
+await Promise.all([loadCapes(), loadCurrentUser(), loadLibrarySkins()])
 await loadSkins()
 </script>
 
 <template>
+	<BrowseSkinsModal ref="browseSkinsModal" @imported="onBrowseImported" />
 	<EditSkinModal
 		ref="editSkinModal"
 		:capes="capes"
@@ -1149,6 +1240,14 @@ await loadSkins()
 					:placeholder="formatMessage(messages.searchPlaceholder)"
 				/>
 				<Button
+					type="outlined"
+					size="lg"
+					@click="(e: MouseEvent) => browseSkinsModal?.show(e)"
+				>
+					<CompassIcon aria-hidden="true" />
+					{{ formatMessage(messages.browseButton) }}
+				</Button>
+				<Button
 					type="colored"
 					color="brand"
 					size="lg"
@@ -1168,7 +1267,9 @@ await loadSkins()
 				:search="skinSearch"
 				:read-only="isSkinManagementReadOnly"
 				@select="changeSkin"
-				@edit="(skin, event) => editSkinModal?.show(event, skin)"
+				@edit="
+					(skin, event) => !isLibrarySkin(skin) && editSkinModal?.show(event, skin)
+				"
 				@delete="confirmDeleteSkin"
 				@reorder-saved-skins="reorderSavedSkins"
 			/>

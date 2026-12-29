@@ -1,3 +1,8 @@
+mod bedrock;
+pub(crate) use self::bedrock::{
+    ensure_bedrock_instance, is_bedrock_instance, launch_bedrock_instance,
+};
+
 mod create_instance;
 pub use self::create_instance::CreateInstance;
 pub(crate) use self::create_instance::{create_instance, resolve_icon_path};

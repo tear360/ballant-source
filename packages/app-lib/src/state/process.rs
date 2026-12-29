@@ -190,6 +190,52 @@ pub(crate) async fn instance_has_running_process(
 
 pub struct ProcessManager {
     processes: DashMap<Uuid, Process>,
+    bedrock_processes: DashMap<Uuid, BedrockProcess>,
+}
+
+#[derive(Debug, Clone)]
+struct BedrockProcess {
+    metadata: ProcessMetadata,
+    pid: Option<u32>,
+}
+
+/// Returns `true` when a process with this PID is still running.
+fn process_is_running(pid: u32) -> bool {
+    let pid = sysinfo::Pid::from_u32(pid);
+    let mut system = sysinfo::System::new();
+    system.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::Some(&[pid]),
+        false,
+        sysinfo::ProcessRefreshKind::nothing(),
+    );
+    system.process(pid).is_some()
+}
+
+/// Finds the PID of the running Minecraft Bedrock game process.
+fn find_bedrock_process_pid() -> Option<u32> {
+    let mut system = sysinfo::System::new();
+    system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    system.processes().iter().find_map(|(pid, process)| {
+        let name = process.name().to_string_lossy().to_ascii_lowercase();
+        (name == "minecraft.windows.exe").then(|| pid.as_u32())
+    })
+}
+
+async fn kill_process_by_pid(pid: u32) -> bool {
+    tokio::task::spawn_blocking(move || {
+        let pid = sysinfo::Pid::from_u32(pid);
+        let mut system = sysinfo::System::new();
+        system.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::Some(&[pid]),
+            false,
+            sysinfo::ProcessRefreshKind::nothing(),
+        );
+        system
+            .process(pid)
+            .is_some_and(|process| process.kill())
+    })
+    .await
+    .unwrap_or(false)
 }
 
 impl Default for ProcessManager {
@@ -202,7 +248,153 @@ impl ProcessManager {
     pub fn new() -> Self {
         Self {
             processes: DashMap::new(),
+            bedrock_processes: DashMap::new(),
         }
+    }
+
+    /// Tracks a launched Minecraft Bedrock process and monitors it until it
+    /// exits.
+    pub async fn insert_bedrock_process(
+        &self,
+        instance_id: &str,
+        instance_path: &str,
+        instance_name: &str,
+        pid: Option<u32>,
+        state: &Arc<State>,
+    ) -> crate::Result<ProcessMetadata> {
+        let metadata = ProcessMetadata {
+            uuid: Uuid::new_v4(),
+            start_time: Utc::now(),
+            instance_id: instance_id.to_string(),
+            instance_path: instance_path.to_string(),
+            instance_name: instance_name.to_string(),
+        };
+        self.bedrock_processes.insert(
+            metadata.uuid,
+            BedrockProcess {
+                metadata: metadata.clone(),
+                pid,
+            },
+        );
+
+        emit_process(
+            instance_id,
+            metadata.uuid,
+            ProcessPayloadType::Launched,
+            "Launched Minecraft Bedrock",
+        )
+        .await?;
+
+        let uuid = metadata.uuid;
+        let monitored_instance_id = instance_id.to_string();
+        let state = Arc::clone(state);
+        tokio::spawn(async move {
+            let mut tracked_pid = pid;
+            let mut saw_process = false;
+            let mut last_playtime_update = Instant::now();
+            let started = Instant::now();
+
+            loop {
+                tokio::time::sleep(Duration::from_millis(750)).await;
+                if !state.process_manager.bedrock_processes.contains_key(&uuid)
+                {
+                    break;
+                }
+
+                let running = match tracked_pid {
+                    Some(current_pid) => {
+                        match tokio::task::spawn_blocking(move || {
+                            process_is_running(current_pid)
+                        })
+                        .await
+                        .unwrap_or(false)
+                        {
+                            true => true,
+                            false => {
+                                // Launchers may exit after starting the game
+                                // process; fall back to finding the game.
+                                let found = tokio::task::spawn_blocking(
+                                    find_bedrock_process_pid,
+                                )
+                                .await
+                                .unwrap_or(None);
+                                if let Some(found_pid) = found {
+                                    if let Some(mut entry) = state
+                                        .process_manager
+                                        .bedrock_processes
+                                        .get_mut(&uuid)
+                                    {
+                                        entry.pid = Some(found_pid);
+                                    }
+                                    tracked_pid = Some(found_pid);
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                    }
+                    None => {
+                        let found = tokio::task::spawn_blocking(
+                            find_bedrock_process_pid,
+                        )
+                        .await
+                        .unwrap_or(None);
+                        if let Some(found_pid) = found {
+                            if let Some(mut entry) = state
+                                .process_manager
+                                .bedrock_processes
+                                .get_mut(&uuid)
+                            {
+                                entry.pid = Some(found_pid);
+                            }
+                            tracked_pid = Some(found_pid);
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                };
+
+                if running {
+                    saw_process = true;
+                    let elapsed = last_playtime_update.elapsed().as_secs();
+                    if elapsed >= 60 {
+                        let _ = crate::state::instances::commands::add_instance_recent_playtime(
+                            &monitored_instance_id,
+                            elapsed,
+                            &state.pool,
+                        )
+                        .await;
+                        last_playtime_update = Instant::now();
+                    }
+                } else {
+                    if saw_process || started.elapsed().as_secs() > 45 {
+                        break;
+                    }
+                }
+            }
+
+            state.process_manager.bedrock_processes.remove(&uuid);
+            let elapsed = last_playtime_update.elapsed().as_secs();
+            if elapsed > 0 {
+                let _ = crate::state::instances::commands::add_instance_recent_playtime(
+                    &monitored_instance_id,
+                    elapsed,
+                    &state.pool,
+                )
+                .await;
+            }
+            let _ = emit_process(
+                &monitored_instance_id,
+                uuid,
+                ProcessPayloadType::Finished,
+                "Exited process",
+            )
+            .await;
+        });
+
+        Ok(metadata)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -519,7 +711,14 @@ impl ProcessManager {
     }
 
     pub fn get(&self, id: Uuid) -> Option<ProcessMetadata> {
-        self.processes.get(&id).map(|x| x.metadata.clone())
+        self.processes
+            .get(&id)
+            .map(|x| x.metadata.clone())
+            .or_else(|| {
+                self.bedrock_processes
+                    .get(&id)
+                    .map(|x| x.metadata.clone())
+            })
     }
 
     pub fn get_rpc(&self, id: Uuid) -> Option<RpcServer> {
@@ -527,10 +726,17 @@ impl ProcessManager {
     }
 
     pub fn get_all(&self) -> Vec<ProcessMetadata> {
-        self.processes
+        let mut processes = self
+            .processes
             .iter()
             .map(|x| x.value().metadata.clone())
-            .collect()
+            .collect::<Vec<_>>();
+        processes.extend(
+            self.bedrock_processes
+                .iter()
+                .map(|x| x.value().metadata.clone()),
+        );
+        processes
     }
 
     pub fn try_wait(
@@ -547,6 +753,12 @@ impl ProcessManager {
     }
 
     pub async fn wait_for(&self, id: Uuid) -> crate::Result<()> {
+        if self.bedrock_processes.contains_key(&id) {
+            while self.bedrock_processes.contains_key(&id) {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            return Ok(());
+        }
         if let Some(mut process) = self.processes.get_mut(&id) {
             process
                 .child
@@ -558,6 +770,20 @@ impl ProcessManager {
     }
 
     pub async fn kill(&self, id: Uuid) -> crate::Result<()> {
+        if let Some(process) = self.bedrock_processes.get(&id) {
+            let pid = process.pid;
+            drop(process);
+            let target = match pid {
+                Some(pid) => Some(pid),
+                None => tokio::task::spawn_blocking(find_bedrock_process_pid)
+                    .await
+                    .unwrap_or(None),
+            };
+            if let Some(pid) = target {
+                kill_process_by_pid(pid).await;
+            }
+            return Ok(());
+        }
         if let Some(mut process) = self.processes.get_mut(&id) {
             process
                 .child
@@ -571,6 +797,7 @@ impl ProcessManager {
 
     fn remove(&self, id: Uuid) {
         self.processes.remove(&id);
+        self.bedrock_processes.remove(&id);
     }
 }
 

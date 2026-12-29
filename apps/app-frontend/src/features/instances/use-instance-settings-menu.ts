@@ -1,6 +1,7 @@
 import { SettingsIcon } from '@modrinth/assets'
 import { type ButtonMenuLeafOption, defineMessage, useVIntl } from '@modrinth/ui'
 
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import { injectInstanceActions } from '@/features/instances/instance-actions/context'
 import type { GameInstance } from '@/helpers/types'
 
@@ -18,6 +19,7 @@ export function useInstanceSettingsMenu() {
 			id: 'instance-settings',
 			label: formatMessage(instanceSettingsMessage),
 			icon: SettingsIcon,
+			shown: !isBedrockInstance(instance),
 			disabled: instance.install_stage.includes('installing'),
 			action: () => openSettings(instance),
 		}

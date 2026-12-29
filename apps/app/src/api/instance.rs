@@ -113,6 +113,7 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             instance_update_managed_modrinth_version,
             instance_repair_managed_modrinth,
             instance_run,
+            instance_ensure_bedrock,
             instance_kill,
             instance_edit,
             instance_edit_icon,
@@ -1446,6 +1447,13 @@ pub async fn instance_run(
         None => QuickPlayType::None,
     };
     Ok(theseus::instance::run(instance_id, quick_play).await?)
+}
+
+/// `invoke('plugin:instance|instance_ensure_bedrock')`
+#[tauri::command]
+pub async fn instance_ensure_bedrock() -> Result<()> {
+    theseus::instance::ensure_bedrock_instance().await?;
+    Ok(())
 }
 
 #[tauri::command]

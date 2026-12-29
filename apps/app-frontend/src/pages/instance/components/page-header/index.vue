@@ -124,6 +124,7 @@
 				}}</Button>
 
 				<IconButton
+					v-if="!isBedrock"
 					v-tooltip="formatMessage(messages.instanceSettings)"
 					size="xl"
 					:label="formatMessage(messages.instanceSettings)"
@@ -174,6 +175,7 @@ import {
 import { computed } from 'vue'
 
 import { instanceBrowseHeadingMessage } from '@/features/browse/use-instance-browse-target'
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import InstanceHeaderBadges from '@/features/instances/InstanceHeaderBadges.vue'
 import InstanceMetadataItems from '@/features/instances/InstanceMetadataItems.vue'
 import { formatPlaytime, playtimeMessages } from '@/features/instances/playtime'
@@ -276,6 +278,7 @@ const browseHeading = computed(() =>
 )
 
 const isInstalling = computed(() => installingStages.includes(props.instance.install_stage))
+const isBedrock = computed(() => isBedrockInstance(props.instance))
 
 const playtimeLabel = computed(() => formatPlaytime(props.timePlayed, formatMessage))
 const serverPlayOptions = computed<ButtonMenuOption[]>(() => [
@@ -293,7 +296,7 @@ const moreActions = computed<ButtonMenuOption[]>(() => {
 		getDuplicateOption(props.instance),
 	]
 
-	if (!props.instance.quarantined) {
+	if (!props.instance.quarantined && !isBedrock.value) {
 		actions.push({
 			id: 'export-mrpack',
 			label: formatMessage(messages.exportModpack),

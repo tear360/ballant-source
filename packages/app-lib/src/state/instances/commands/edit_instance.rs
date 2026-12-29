@@ -113,6 +113,11 @@ pub(crate) async fn edit_instance(
     state: &State,
 ) -> crate::Result<Instance> {
     let pool = &state.pool;
+    if super::bedrock::is_bedrock_instance(instance_id, pool).await? {
+        bail!(ErrorKind::InputError(
+            "Minecraft Bedrock instances cannot be modified".to_string()
+        ));
+    }
     let _runtime_lease = if patch.launch_overrides.is_some()
         || patch.content_set_patch.is_some()
     {

@@ -5359,5 +5359,62 @@
   },
   "settings.sidebar.label.display": {
     "message": "Display"
+  },
+  "app.skins.browse-button": {
+    "message": "Browse"
+  },
+  "app.skins.browse.title": {
+    "message": "Skin library"
+  },
+  "app.skins.browse.search-placeholder": {
+    "message": "Search by name or tag"
+  },
+  "app.skins.browse.sort-label": {
+    "message": "Sort skins"
+  },
+  "app.skins.browse.sort-trending-24h": {
+    "message": "Trending (24 h)"
+  },
+  "app.skins.browse.sort-trending-7d": {
+    "message": "Trending (7 days)"
+  },
+  "app.skins.browse.sort-trending-30d": {
+    "message": "Trending (30 days)"
+  },
+  "app.skins.browse.sort-most-used": {
+    "message": "Most used"
+  },
+  "app.skins.browse.sort-latest": {
+    "message": "Newest"
+  },
+  "app.skins.browse.source-note": {
+    "message": "Skins are fetched from laby.net. Click a skin to add it to your library."
+  },
+  "app.skins.browse.empty": {
+    "message": "No skins found."
+  },
+  "app.skins.browse.error": {
+    "message": "Could not load skins from laby.net."
+  },
+  "app.skins.browse.retry": {
+    "message": "Try again"
+  },
+  "app.skins.browse.load-more": {
+    "message": "Load more"
+  },
+  "app.skins.browse.importing": {
+    "message": "Adding..."
+  },
+  "app.skins.browse.import-error": {
+    "message": "Could not add this skin to your library."
+  },
+  "app.instance.bedrock.label": {
+    "message": "Minecraft Bedrock"
+  },
+  "app.instance.bedrock.title": {
+    "message": "Minecraft Bedrock"
+  },
+  "app.instance.bedrock.description": {
+    "message": "Minecraft Bedrock is installed and updated by the Microsoft Store. This instance cannot be modified; use Play to launch the game."
   }
 }

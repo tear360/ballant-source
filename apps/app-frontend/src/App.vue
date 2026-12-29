@@ -136,6 +136,7 @@ import { install_create_modpack_instance, install_get_modpack_preview } from '@/
 import {
 	can_current_user_use_shared_instances,
 	get as getInstance,
+	ensure_bedrock_instance,
 	run,
 	set_global_synced_option,
 } from '@/helpers/instance'
@@ -702,6 +703,11 @@ async function setupApp() {
 	appSettings.friendsRequestsCollapsed = friends_requests_collapsed
 	appSettings.devMode = developer_mode
 	await startupCredentials
+	try {
+		await traceStartupStep('Ensure Minecraft Bedrock instance', () => ensure_bedrock_instance())
+	} catch (error) {
+		console.warn('Failed to ensure Minecraft Bedrock instance', error)
+	}
 	stateInitialized.value = true
 	debugStartup('App state initialized')
 	await traceStartupStep('Render initialized app', nextTick)

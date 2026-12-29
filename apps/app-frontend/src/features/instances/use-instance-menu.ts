@@ -23,6 +23,7 @@ import {
 import { useMagicKeys } from '@vueuse/core'
 import { computed } from 'vue'
 
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import { useHiddenInstances } from '@/features/library/hidden-instances/use-hidden-instances'
 import { toError } from '@/helpers/errors'
 import { edit, edit_icon, get_full_path } from '@/helpers/instance'
@@ -170,6 +171,7 @@ export function useInstanceMenu() {
 		id: 'duplicate',
 		label: formatMessage(messages.duplicateInstance),
 		icon: CopyIcon,
+		shown: !isBedrockInstance(instance),
 		disabled: instance.install_stage !== 'installed' || instance.quarantined,
 		action: () => duplicateInstance(instance),
 	})
@@ -223,6 +225,7 @@ export function useInstanceMenu() {
 		id: 'edit_icon',
 		label: formatMessage(messages.editIcon),
 		icon: EditIcon,
+		shown: !isBedrockInstance(instance),
 		options: buildInstanceIconOptions(instance),
 	})
 
@@ -237,6 +240,7 @@ export function useInstanceMenu() {
 	): ButtonMenuOption[] => {
 		const isFavorite = item.instance.group_ids.includes(FAVORITES_GROUP_ID)
 		const installing = item.instance.install_stage.includes('installing')
+		const isBedrock = isBedrockInstance(item.instance)
 
 		const playStopOptions: ButtonMenuOption[] = includePlayStop
 			? [
@@ -260,7 +264,7 @@ export function useInstanceMenu() {
 				]
 			: []
 
-		const favoriteOptions: ButtonMenuOption[] = includeFavorites
+		const favoriteOptions: ButtonMenuOption[] = includeFavorites && !isBedrock
 			? [
 					{
 						id: isFavorite ? 'remove_from_favorites' : 'add_to_favorites',
@@ -300,14 +304,15 @@ export function useInstanceMenu() {
 						item.instance.group_ids.filter((groupId) => groupId !== removeFromGroupId),
 					),
 			},
-			...(includeHide ? [getVisibilityOption(item.instance.id)] : []),
-			{ type: 'divider' },
+			...(includeHide && !isBedrock ? [getVisibilityOption(item.instance.id)] : []),
+			{ type: 'divider', shown: !isBedrock },
 			{
 				id: 'delete',
 				label: formatMessage(messages.delete),
 				icon: TrashIcon,
 				tone: 'red',
 				hoverFilledOnly: true,
+				shown: !isBedrock,
 				action: () => confirmDelete(item.instance),
 			},
 		]

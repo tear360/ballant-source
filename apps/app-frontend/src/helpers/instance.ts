@@ -601,6 +601,11 @@ export async function kill(instanceId: string): Promise<void> {
 	return await invoke('plugin:instance|instance_kill', { instanceId })
 }
 
+// Detects Minecraft Bedrock and creates or removes its managed instance
+export async function ensure_bedrock_instance(): Promise<void> {
+	return await invoke('plugin:instance|instance_ensure_bedrock')
+}
+
 // Edits an instance
 export async function edit(instanceId: string, editInstance: Partial<GameInstance>): Promise<void> {
 	return await invoke('plugin:instance|instance_edit', { instanceId, editInstance })

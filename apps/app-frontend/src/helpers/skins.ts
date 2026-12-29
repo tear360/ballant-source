@@ -27,6 +27,21 @@ export interface SkinTextureUrl {
 	normalized: string
 }
 
+export interface OnlineSkin {
+	id: string
+	name?: string | null
+	tags: string[]
+	variant: SkinModel
+	use_count: number
+}
+
+export interface LibrarySkin {
+	id: string
+	name?: string | null
+	variant: SkinModel
+	texture: string
+}
+
 export const DEFAULT_MODEL_SORTING = ['Steve', 'Alex'] as string[]
 
 export const DEFAULT_MODELS: Record<string, SkinModel> = {
@@ -191,4 +206,32 @@ export async function flush_pending_skin_change_for_profile(profileId: string): 
 export async function get_dragged_skin_data(path: string): Promise<Uint8Array> {
 	const data = await invoke('plugin:minecraft-skins|get_dragged_skin_data', { path })
 	return new Uint8Array(data)
+}
+
+export async function browse_online_skins(
+	order: string,
+	offset: number,
+	limit: number,
+): Promise<OnlineSkin[]> {
+	return await invoke('plugin:minecraft-skins|browse_online_skins', { order, offset, limit })
+}
+
+export async function get_online_skin_preview(id: string): Promise<string> {
+	return await invoke('plugin:minecraft-skins|get_online_skin_preview', { id })
+}
+
+export async function import_online_skin(
+	id: string,
+	name: string | null,
+	variant: SkinModel,
+): Promise<LibrarySkin> {
+	return await invoke('plugin:minecraft-skins|import_online_skin', { id, name, variant })
+}
+
+export async function get_library_skins(): Promise<LibrarySkin[]> {
+	return await invoke('plugin:minecraft-skins|get_library_skins', {})
+}
+
+export async function remove_library_skin(id: string): Promise<void> {
+	await invoke('plugin:minecraft-skins|remove_library_skin', { id })
 }

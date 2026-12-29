@@ -177,6 +177,7 @@ import {
 import { useSharedInstanceErrors } from '@/helpers/shared-instance-errors'
 import type { GameInstance } from '@/helpers/types'
 import { showInstanceInFolder } from '@/helpers/utils.js'
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import { startJoinServer } from '@/platform/app-lib/worlds/commands'
 import { provideInstanceBackup } from '@/providers/instance-backup'
 import { injectServerInstall } from '@/providers/server-install'
@@ -254,6 +255,7 @@ useQuery(
 	})),
 )
 const instance = computed(() => instanceQuery.data.value)
+const isBedrock = computed(() => isBedrockInstance(instance.value))
 const { target: contentHeaderTarget, browseTransition } = useContentHeaderHost(
 	(route) => route.path.startsWith('/browse') && route.query.i === instanceId.value,
 )
@@ -280,7 +282,8 @@ const contentSyncQuery = useQuery(
 					throw error
 				}
 			},
-			enabled: !!targetInstanceId && instance.value?.install_stage === 'installed',
+			enabled:
+				!!targetInstanceId && instance.value?.install_stage === 'installed' && !isBedrock.value,
 			networkMode: 'always' as const,
 			staleTime: 0,
 			gcTime: 0,
@@ -303,6 +306,7 @@ useQuery(
 			!!instanceId.value &&
 			!offline.value &&
 			instance.value?.install_stage === 'installed' &&
+			!isBedrock.value &&
 			contentSyncQuery.isSuccess.value &&
 			!contentSyncQuery.isFetching.value &&
 			contentSyncQuery.data.value === instanceId.value,
@@ -540,6 +544,7 @@ const showShareTab = computed(() => {
 	const linkType = instance.value?.link?.type
 
 	return (
+		!isBedrock.value &&
 		currentUserCanUseSharedInstances.value &&
 		!instance.value?.quarantined &&
 		instance.value?.shared_instance?.role !== 'member' &&
@@ -565,7 +570,7 @@ const tabs = computed(() => {
 		})
 	}
 
-	if (appSettings.showScreenshotsTabInInstances) {
+	if (!isBedrock.value && appSettings.showScreenshotsTabInInstances) {
 		instanceTabs.push({
 			label: formatMessage(messages.screenshotsTab),
 			href: `${basePath.value}/screenshots`,
@@ -573,7 +578,7 @@ const tabs = computed(() => {
 		})
 	}
 
-	if (appSettings.showWorldsTabInInstances) {
+	if (!isBedrock.value && appSettings.showWorldsTabInInstances) {
 		instanceTabs.push({
 			label: formatMessage(messages.quickplayTab),
 			href: `${basePath.value}/worlds`,
@@ -782,14 +787,20 @@ const handlePlayServer = async () => {
 }
 
 function openSettings(tab?: number) {
-	if (!instance.value) return
+	if (!instance.value || isBedrock.value) return
 	openInstanceSettings(instance.value, tab)
 }
 
 watch(
 	[instance, () => route.query.settings],
 	([currentInstance, settings]) => {
-		if (!currentInstance || settings !== 'true' || !route.path.startsWith('/instance/')) return
+		if (
+		!currentInstance ||
+		settings !== 'true' ||
+		!route.path.startsWith('/instance/') ||
+		isBedrockInstance(currentInstance)
+	)
+		return
 		openInstanceSettings(currentInstance)
 		const query = { ...route.query }
 		delete query.settings
@@ -800,7 +811,7 @@ watch(
 
 async function browseContent(projectType?: string) {
 	const currentInstance = instance.value
-	if (!currentInstance || currentInstance.content_locked) return
+	if (!currentInstance || currentInstance.content_locked || isBedrockInstance(currentInstance)) return
 	await router.push({
 		path: `/browse/${projectType ?? (currentInstance.loader === 'vanilla' ? 'resourcepack' : 'mod')}`,
 		query: { i: currentInstance.id },
@@ -808,7 +819,7 @@ async function browseContent(projectType?: string) {
 }
 
 async function browseServers() {
-	if (!instance.value || instance.value.content_locked) return
+	if (!instance.value || instance.value.content_locked || isBedrockInstance(instance.value)) return
 	await router.push({
 		path: '/browse/server',
 		query: { i: instance.value.id, from: 'worlds' },
@@ -817,7 +828,7 @@ async function browseServers() {
 
 const repairInstance = async () => {
 	const currentInstance = instance.value
-	if (!currentInstance || currentInstance.content_locked) return
+	if (!currentInstance || currentInstance.content_locked || isBedrockInstance(currentInstance)) return
 	if (
 		currentInstance.install_stage !== 'pack_installed' &&
 		(currentInstance.link?.type === 'modrinth_modpack' ||
@@ -900,6 +911,7 @@ const handleRightClick = (event: MouseEvent) => {
 			id: 'edit',
 			label: formatMessage(messages.edit),
 			icon: EditIcon,
+			shown: !isBedrockInstance(currentInstance),
 			action: openSettings,
 		},
 		getOpenFolderOption(currentInstance.id, () => showInstanceInFolder(currentInstance.id)),

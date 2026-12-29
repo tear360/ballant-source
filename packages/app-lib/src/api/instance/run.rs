@@ -51,6 +51,18 @@ pub async fn run(
     .await?;
     ensure_launch_allowed(instance_id, &state).await?;
 
+    if crate::state::instances::commands::is_bedrock_instance(
+        instance_id,
+        &state.pool,
+    )
+    .await?
+    {
+        return crate::state::instances::commands::launch_bedrock_instance(
+            instance_id, &state,
+        )
+        .await;
+    }
+
     let default_account = Credentials::get_default_credential(&state.pool)
         .await?
         .ok_or(ErrorKind::NotLoggedIn)?;
@@ -284,6 +296,20 @@ async fn run_credentials(
     };
 
     crate::minecraft_skins::flush_pending_skin_change().await?;
+    match crate::minecraft_skins::prepare_offline_skin_launch_option(
+        credentials,
+        &state,
+        instance_id,
+        &context.applied_content_set.game_version,
+    )
+    .await
+    {
+        Ok(Some(option)) => mc_set_options.push(option),
+        Ok(None) => {}
+        Err(error) => {
+            warn!("Failed to prepare offline skin resource pack: {error}");
+        }
+    }
     let process = crate::launcher::launch_minecraft(
         &java_args,
         &launch_env_args,

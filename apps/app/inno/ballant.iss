@@ -3,7 +3,7 @@
 ; The Ballant.exe binary must already be built in target\release.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.6"
+  #define AppVersion "1.0.7"
 #endif
 
 #define AppName "Ballant"

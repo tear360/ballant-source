@@ -41,6 +41,7 @@ import {
 } from '@modrinth/ui'
 import { computed } from 'vue'
 
+import { isBedrockInstance } from '@/features/instances/bedrock'
 import { formatPlaytime, playtimeMessages } from '@/features/instances/playtime'
 import type { GameInstance } from '@/helpers/types'
 
@@ -58,13 +59,19 @@ const messages = defineMessages({
 		id: 'instance.metadata.playtime-tooltip',
 		defaultMessage: 'Total playtime',
 	},
+	bedrockLabel: {
+		id: 'app.instance.bedrock.label',
+		defaultMessage: 'Minecraft Bedrock',
+	},
 })
 
 const { formatMessage } = useVIntl()
 
 const loaderDisplayName = computed(() => formatLoaderLabel(props.instance.loader) as ServerLoader)
 const loaderLabel = computed(() =>
-	[loaderDisplayName.value, props.instance.game_version].filter(Boolean).join(' '),
+	isBedrockInstance(props.instance)
+		? formatMessage(messages.bedrockLabel)
+		: [loaderDisplayName.value, props.instance.game_version].filter(Boolean).join(' '),
 )
 const playtimeLabel = computed(() =>
 	formatPlaytime(

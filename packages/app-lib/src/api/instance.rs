@@ -1,5 +1,6 @@
 //! Theseus instance management interface
 
+mod bedrock;
 mod content;
 mod content_groups;
 mod content_list;
@@ -27,6 +28,7 @@ mod synced_options;
 pub(crate) mod synced_packs;
 pub(crate) mod synced_servers;
 
+pub use self::bedrock::ensure_bedrock_instance;
 pub use self::content::{
     get_content_items, get_dependencies_as_content_items,
     get_install_candidates, get_installed_project_ids,

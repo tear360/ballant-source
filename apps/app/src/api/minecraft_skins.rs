@@ -2,7 +2,8 @@ use crate::api::Result;
 
 use std::path::Path;
 use theseus::minecraft_skins::{
-    self, Bytes, Cape, MinecraftSkinVariant, Skin, SkinEars, UrlOrBlob,
+    self, Bytes, Cape, LibrarySkin, MinecraftSkinVariant, OnlineSkin, Skin,
+    SkinEars, UrlOrBlob,
 };
 use url::Url;
 
@@ -26,6 +27,11 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             render_skin_preview,
             render_skin_head,
             get_skin_ears,
+            browse_online_skins,
+            get_online_skin_preview,
+            import_online_skin,
+            get_library_skins,
+            remove_library_skin,
         ])
         .build()
 }
@@ -184,4 +190,55 @@ pub async fn get_skin_ears(
     slim: bool,
 ) -> Result<Option<SkinEars>> {
     Ok(minecraft_skins::get_skin_ears(&texture, slim).await?)
+}
+
+/// `invoke('plugin:minecraft-skins|browse_online_skins', order, offset, limit)`
+///
+/// See also: [minecraft_skins::browse_online_skins]
+#[tauri::command]
+pub async fn browse_online_skins(
+    order: Option<String>,
+    offset: Option<u32>,
+    limit: Option<u32>,
+) -> Result<Vec<OnlineSkin>> {
+    Ok(minecraft_skins::browse_online_skins(order.as_deref(), offset, limit).await?)
+}
+
+/// `invoke('plugin:minecraft-skins|get_online_skin_preview', id)`
+///
+/// See also: [minecraft_skins::get_online_skin_preview]
+#[tauri::command]
+pub async fn get_online_skin_preview(id: String) -> Result<String> {
+    Ok(minecraft_skins::get_online_skin_preview(&id).await?)
+}
+
+/// `invoke('plugin:minecraft-skins|import_online_skin', id, name, variant)`
+///
+/// See also: [minecraft_skins::import_online_skin]
+#[tauri::command]
+pub async fn import_online_skin(
+    id: String,
+    name: Option<String>,
+    variant: MinecraftSkinVariant,
+) -> Result<LibrarySkin> {
+    Ok(
+        minecraft_skins::import_online_skin(&id, name.as_deref(), variant)
+            .await?,
+    )
+}
+
+/// `invoke('plugin:minecraft-skins|get_library_skins')`
+///
+/// See also: [minecraft_skins::get_library_skins]
+#[tauri::command]
+pub async fn get_library_skins() -> Result<Vec<LibrarySkin>> {
+    Ok(minecraft_skins::get_library_skins().await?)
+}
+
+/// `invoke('plugin:minecraft-skins|remove_library_skin', id)`
+///
+/// See also: [minecraft_skins::remove_library_skin]
+#[tauri::command]
+pub async fn remove_library_skin(id: String) -> Result<()> {
+    Ok(minecraft_skins::remove_library_skin(&id).await?)
 }
