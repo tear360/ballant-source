@@ -492,6 +492,7 @@ fn main() {
                         "hosting_update_settings",
                         "hosting_set_icon",
                         "hosting_retry_tunnel",
+                        "hosting_retry_domain",
                         "hosting_stop",
                         "hosting_status",
                         "hosting_logs",
@@ -509,6 +510,19 @@ fn main() {
                         "hosting_search_projects",
                         "hosting_add_content",
                         "hosting_install_project",
+                    ])
+                    .default_permission(
+                        DefaultPermissionRule::AllowAllCommands,
+                    ),
+            )
+            .plugin(
+                "bedrock_addons",
+                InlinedPlugin::new()
+                    .commands(&[
+                        "bedrock_addons_search",
+                        "bedrock_addons_install",
+                        "bedrock_addons_installed",
+                        "bedrock_addons_remove",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

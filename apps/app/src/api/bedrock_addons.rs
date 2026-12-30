@@ -1,0 +1,568 @@
+use crate::api::Result;
+use anyhow::{Context, anyhow};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+use tauri::plugin::TauriPlugin;
+use tauri_plugin_http::reqwest;
+
+const USER_AGENT: &str = "Ballant/1.0.10 (https://github.com/tear360/ballant-source)";
+const CF_API: &str = "https://api.curse.tools/v1/cf";
+const CF_MINECRAFT_GAME_ID: u32 = 432;
+const CF_BEDROCK_ADDONS_CLASS_ID: u32 = 4559;
+const MAX_ADDON_SIZE: u64 = 200 * 1024 * 1024;
+
+pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
+    tauri::plugin::Builder::new("bedrock_addons")
+        .invoke_handler(tauri::generate_handler![
+            bedrock_addons_search,
+            bedrock_addons_install,
+            bedrock_addons_installed,
+            bedrock_addons_remove,
+        ])
+        .build()
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BedrockAddonHit {
+    pub project_id: u64,
+    pub title: String,
+    pub slug: Option<String>,
+    pub description: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    pub author: Option<String>,
+    pub categories: Vec<String>,
+    pub date_updated: Option<String>,
+    pub page_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BedrockAddonSearchResults {
+    pub hits: Vec<BedrockAddonHit>,
+    pub total_hits: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BedrockInstalledPack {
+    /// `resource` or `behavior`.
+    pub kind: String,
+    pub dir_name: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BedrockInstalledAddon {
+    pub project_id: u64,
+    pub title: String,
+    pub icon_url: Option<String>,
+    pub author: Option<String>,
+    pub file_name: String,
+    pub installed_at: i64,
+    pub packs: Vec<BedrockInstalledPack>,
+}
+
+fn http_client() -> anyhow::Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(std::time::Duration::from_secs(45))
+        .build()?)
+}
+
+async fn cf_get_json(url: &str) -> anyhow::Result<Value> {
+    let client = http_client()?;
+    let response = client
+        .get(url)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await?;
+    let status = response.status();
+    let text = response.text().await?;
+    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if !status.is_success() {
+        let message = value["error"]
+            .as_str()
+            .or_else(|| value["message"].as_str())
+            .unwrap_or("erreur CurseForge");
+        return Err(anyhow!("{message} (HTTP {})", status.as_u16()));
+    }
+    Ok(value)
+}
+
+#[tauri::command]
+pub async fn bedrock_addons_search(
+    query: String,
+    sort: Option<String>,
+    offset: Option<u32>,
+) -> Result<BedrockAddonSearchResults> {
+    let sort_field = match sort.as_deref() {
+        Some("downloads") => "6",
+        Some("updated") => "3",
+        _ => "2",
+    };
+    let mut url = reqwest::Url::parse(&format!("{CF_API}/mods/search"))?;
+    url.query_pairs_mut()
+        .append_pair("gameId", &CF_MINECRAFT_GAME_ID.to_string())
+        .append_pair("classId", &CF_BEDROCK_ADDONS_CLASS_ID.to_string())
+        .append_pair("searchFilter", query.trim())
+        .append_pair("sortField", sort_field)
+        .append_pair("sortOrder", "desc")
+        .append_pair("pageSize", "20")
+        .append_pair("index", &offset.unwrap_or(0).to_string());
+    let response = cf_get_json(url.as_str())
+        .await
+        .context("recherche CurseForge échouée")?;
+    let hits = response["data"].as_array().cloned().unwrap_or_default();
+    let results: Vec<BedrockAddonHit> = hits
+        .into_iter()
+        .filter_map(|item| {
+            if item["allowModDistribution"].as_bool() == Some(false) {
+                return None;
+            }
+            let project_id = item["id"].as_u64()?;
+            let categories = item["categories"]
+                .as_array()
+                .map(|categories| {
+                    categories
+                        .iter()
+                        .filter_map(|category| {
+                            category["name"].as_str().map(str::to_string)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(BedrockAddonHit {
+                project_id,
+                title: item["name"].as_str().unwrap_or_default().to_string(),
+                slug: item["slug"].as_str().map(str::to_string),
+                description: item["summary"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+                icon_url: item["logo"]["thumbnailUrl"]
+                    .as_str()
+                    .or_else(|| item["logo"]["url"].as_str())
+                    .map(str::to_string),
+                downloads: item["downloadCount"].as_u64().unwrap_or(0),
+                author: item["authors"]
+                    .as_array()
+                    .and_then(|authors| authors.first())
+                    .and_then(|author| author["name"].as_str())
+                    .map(str::to_string),
+                categories,
+                date_updated: item["dateModified"].as_str().map(str::to_string),
+                page_url: item["links"]["websiteUrl"].as_str().map(str::to_string),
+            })
+        })
+        .collect();
+    let total_hits = response["pagination"]["totalCount"]
+        .as_u64()
+        .unwrap_or(results.len() as u64);
+    Ok(BedrockAddonSearchResults { hits: results, total_hits })
+}
+
+fn addon_extension(name: &str) -> Option<&'static str> {
+    let lower = name.to_lowercase();
+    if lower.ends_with(".mcaddon") {
+        Some("mcaddon")
+    } else if lower.ends_with(".mcpack") {
+        Some("mcpack")
+    } else if lower.ends_with(".zip") {
+        Some("zip")
+    } else {
+        None
+    }
+}
+
+fn pick_addon_file(files: &[Value]) -> Option<Value> {
+    let mut candidates: Vec<&Value> = files
+        .iter()
+        .filter(|file| {
+            file["isAvailable"].as_bool() != Some(false)
+                && file["fileName"]
+                    .as_str()
+                    .and_then(addon_extension)
+                    .is_some()
+        })
+        .collect();
+    // Prefer release files, then newest first (CurseForge lists newest first).
+    candidates.sort_by_key(|file| file["releaseType"].as_u64().unwrap_or(99));
+    candidates.first().map(|file| (*file).clone())
+}
+
+/// Folder where Minecraft Bedrock stores shared resource and behavior packs.
+fn shared_mojang_dir() -> anyhow::Result<PathBuf> {
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        let bedrock_root = PathBuf::from(&appdata).join("Minecraft Bedrock");
+        let modern = bedrock_root
+            .join("Users")
+            .join("Shared")
+            .join("games")
+            .join("com.mojang");
+        if modern.is_dir() {
+            return Ok(modern);
+        }
+        if bedrock_root.is_dir() {
+            std::fs::create_dir_all(&modern)?;
+            return Ok(modern);
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        for package in [
+            "Microsoft.MinecraftUWP_8wekyb3d8bbwe",
+            "Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe",
+        ] {
+            let legacy = PathBuf::from(&local)
+                .join("Packages")
+                .join(package)
+                .join("LocalState")
+                .join("games")
+                .join("com.mojang");
+            if legacy.is_dir() {
+                return Ok(legacy);
+            }
+        }
+    }
+    Err(anyhow!(
+        "Dossier de Minecraft Bedrock introuvable. Lance le jeu une première fois."
+    ))
+}
+
+async fn installed_manifest_path() -> anyhow::Result<PathBuf> {
+    let state = theseus::State::get().await?;
+    Ok(state
+        .directories
+        .config_dir
+        .join("bedrock-addons.json"))
+}
+
+fn load_installed(path: &Path) -> Vec<BedrockInstalledAddon> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn save_installed(
+    path: &Path,
+    addons: &[BedrockInstalledAddon],
+) -> anyhow::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, serde_json::to_string_pretty(addons)?)?;
+    Ok(())
+}
+
+fn pack_kind_dir(kind: &str) -> &'static str {
+    if kind == "resource" {
+        "resource_packs"
+    } else {
+        "behavior_packs"
+    }
+}
+
+fn prune_missing(mojang: &Path, addons: Vec<BedrockInstalledAddon>) -> Vec<BedrockInstalledAddon> {
+    addons
+        .into_iter()
+        .filter(|addon| {
+            addon.packs.iter().any(|pack| {
+                mojang
+                    .join(pack_kind_dir(&pack.kind))
+                    .join(&pack.dir_name)
+                    .is_dir()
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn bedrock_addons_installed() -> Result<Vec<BedrockInstalledAddon>> {
+    let manifest_path = installed_manifest_path().await?;
+    let stored = load_installed(&manifest_path);
+    let Ok(mojang) = shared_mojang_dir() else {
+        return Ok(stored);
+    };
+    let addons = prune_missing(&mojang, stored.clone());
+    if addons.len() != stored.len() {
+        save_installed(&manifest_path, &addons)?;
+    }
+    Ok(addons)
+}
+
+#[tauri::command]
+pub async fn bedrock_addons_install(
+    project_id: u64,
+) -> Result<BedrockInstalledAddon> {
+    let mojang = shared_mojang_dir()?;
+    let files_url =
+        format!("{CF_API}/mods/{project_id}/files?pageSize=50&index=0");
+    let files = cf_get_json(&files_url)
+        .await
+        .context("liste des fichiers CurseForge indisponible")?;
+    let list = files["data"].as_array().cloned().unwrap_or_default();
+    let file = pick_addon_file(&list)
+        .ok_or_else(|| anyhow!("Aucun fichier d'addon compatible trouvé"))?;
+    let file_name = file["fileName"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| anyhow!("Nom de fichier CurseForge absent"))?;
+    if Path::new(&file_name)
+        .file_name()
+        .and_then(|name| name.to_str())
+        != Some(file_name.as_str())
+    {
+        return Err(anyhow!("Nom de fichier CurseForge invalide").into());
+    }
+    let download_url = file["downloadUrl"]
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            let id = file["id"].as_u64().unwrap_or(0);
+            format!(
+                "https://edge.forgecdn.net/files/{}/{}/{}",
+                id / 1000,
+                id % 1000,
+                file_name
+            )
+        });
+    let url = reqwest::Url::parse(&download_url)?;
+    let host = url.host_str().unwrap_or_default();
+    if url.scheme() != "https" || !host.ends_with("forgecdn.net") {
+        return Err(anyhow!("URL de téléchargement CurseForge non sécurisée").into());
+    }
+    let client = http_client()?;
+    let response = client.get(url).send().await?.error_for_status()?;
+    if response.content_length().unwrap_or(0) > MAX_ADDON_SIZE {
+        return Err(anyhow!("Fichier d'addon trop volumineux").into());
+    }
+    let bytes = response.bytes().await?;
+    if bytes.len() as u64 > MAX_ADDON_SIZE {
+        return Err(anyhow!("Fichier d'addon trop volumineux").into());
+    }
+
+    let temp = tempfile::tempdir()?;
+    let extract_result: anyhow::Result<()> = (|| {
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes))
+            .context("archive d'addon illisible")?;
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index)?;
+            let Some(enclosed) = entry.enclosed_name() else {
+                continue;
+            };
+            let out = temp.path().join(enclosed);
+            if entry.is_dir() {
+                std::fs::create_dir_all(&out)?;
+            } else {
+                if let Some(parent) = out.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                let mut outfile = std::fs::File::create(&out)?;
+                let mut buffer = Vec::new();
+                entry.read_to_end(&mut buffer)?;
+                std::io::Write::write_all(&mut outfile, &buffer)?;
+            }
+        }
+        Ok(())
+    })();
+    extract_result.map_err(|error| anyhow!("Extraction de l'addon échouée : {error}"))?;
+
+    let mut packs_found: Vec<(PathBuf, Value)> = Vec::new();
+    let mut roots = Vec::new();
+    collect_pack_roots(temp.path(), &mut roots);
+    for root in roots {
+        let manifest_path = root.join("manifest.json");
+        let Ok(text) = std::fs::read_to_string(&manifest_path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
+        packs_found.push((root, manifest));
+    }
+    if packs_found.is_empty() {
+        return Err(anyhow!("Cet addon ne contient aucun pack Minecraft Bedrock").into());
+    }
+
+    let manifest_path = installed_manifest_path().await?;
+    let mut stored = load_installed(&manifest_path);
+    if let Some(previous) = stored.iter().find(|addon| addon.project_id == project_id) {
+        for pack in &previous.packs {
+            let dir = mojang.join(pack_kind_dir(&pack.kind)).join(&pack.dir_name);
+            if dir.is_dir() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+    }
+
+    let mut installed_packs = Vec::new();
+    for (root, manifest) in packs_found {
+        let header = &manifest["header"];
+        let name = header["name"]
+            .as_str()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or("Addon")
+            .to_string();
+        let modules = manifest["modules"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mut has_resource = false;
+        let mut has_behavior = false;
+        for module in &modules {
+            let module_type = module["type"].as_str().unwrap_or("").to_lowercase();
+            if module_type.contains("resources") {
+                has_resource = true;
+            } else if module_type.contains("data")
+                || module_type.contains("script")
+                || module_type.contains("behavior")
+            {
+                has_behavior = true;
+            }
+        }
+        let mut kinds = Vec::new();
+        if has_resource {
+            kinds.push("resource");
+        }
+        if has_behavior {
+            kinds.push("behavior");
+        }
+        if kinds.is_empty() {
+            continue;
+        }
+        let base_name = sanitize_dir_name(&name);
+        for kind in kinds {
+            let kind_root = mojang.join(pack_kind_dir(kind));
+            std::fs::create_dir_all(&kind_root)?;
+            let dir_name = unique_pack_dir(&kind_root, &base_name);
+            let destination = kind_root.join(&dir_name);
+            copy_dir_all(&root, &destination)
+                .with_context(|| format!("installation du pack {name} échouée"))?;
+            installed_packs.push(BedrockInstalledPack {
+                kind: kind.to_string(),
+                dir_name,
+                name: name.clone(),
+            });
+        }
+    }
+    if installed_packs.is_empty() {
+        return Err(anyhow!("Cet addon ne contient aucun pack compatible").into());
+    }
+
+    let info = cf_get_json(&format!("{CF_API}/mods/{project_id}"))
+        .await
+        .unwrap_or(Value::Null);
+    let data = &info["data"];
+    let addon = BedrockInstalledAddon {
+        project_id,
+        title: data["name"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("Addon {project_id}")),
+        icon_url: data["logo"]["thumbnailUrl"]
+            .as_str()
+            .or_else(|| data["logo"]["url"].as_str())
+            .map(str::to_string),
+        author: data["authors"]
+            .as_array()
+            .and_then(|authors| authors.first())
+            .and_then(|author| author["name"].as_str())
+            .map(str::to_string),
+        file_name,
+        installed_at: chrono::Utc::now().timestamp(),
+        packs: installed_packs,
+    };
+
+    stored.retain(|existing| existing.project_id != project_id);
+    stored.push(addon.clone());
+    save_installed(&manifest_path, &stored)?;
+    Ok(addon)
+}
+
+#[tauri::command]
+pub async fn bedrock_addons_remove(project_id: u64) -> Result<()> {
+    let manifest_path = installed_manifest_path().await?;
+    let mut stored = load_installed(&manifest_path);
+    let Some(index) = stored
+        .iter()
+        .position(|addon| addon.project_id == project_id)
+    else {
+        return Ok(());
+    };
+    let addon = stored.remove(index);
+    if let Ok(mojang) = shared_mojang_dir() {
+        for pack in &addon.packs {
+            let dir = mojang.join(pack_kind_dir(&pack.kind)).join(&pack.dir_name);
+            if dir.is_dir() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+    }
+    save_installed(&manifest_path, &stored)?;
+    Ok(())
+}
+
+fn collect_pack_roots(dir: &Path, roots: &mut Vec<PathBuf>) {
+    if dir.join("manifest.json").is_file() {
+        roots.push(dir.to_path_buf());
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_pack_roots(&path, roots);
+        }
+    }
+}
+
+fn sanitize_dir_name(input: &str) -> String {
+    let cleaned: String = input
+        .chars()
+        .map(|character| {
+            if "<>:\"/\\|?*".contains(character) || character.is_control() {
+                '_'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.').to_string();
+    if trimmed.is_empty() {
+        "Addon".to_string()
+    } else {
+        trimmed.chars().take(80).collect()
+    }
+}
+
+fn unique_pack_dir(kind_root: &Path, base_name: &str) -> String {
+    if !kind_root.join(base_name).exists() {
+        return base_name.to_string();
+    }
+    let mut counter = 2;
+    loop {
+        let candidate = format!("{base_name} ({counter})");
+        if !kind_root.join(&candidate).exists() {
+            return candidate;
+        }
+        counter += 1;
+    }
+}
+
+fn copy_dir_all(source: &Path, destination: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        let target = destination.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_all(&entry.path(), &target)?;
+        } else if file_type.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}

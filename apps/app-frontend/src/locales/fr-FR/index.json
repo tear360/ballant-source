@@ -668,6 +668,75 @@
   "app.instance.admonitions.shared-instance.reviewing-button": {
     "message": "Vérification..."
   },
+  "app.instance.bedrock.addons.activate-hint": {
+    "message": "Redémarre Minecraft Bedrock s’il est ouvert, puis active l’addon dans les packs de ton monde."
+  },
+  "app.instance.bedrock.addons.behavior-pack": {
+    "message": "Comportement"
+  },
+  "app.instance.bedrock.addons.browse-title": {
+    "message": "Addons CurseForge"
+  },
+  "app.instance.bedrock.addons.description": {
+    "message": "Recherche et installe des addons Minecraft Bedrock depuis CurseForge. Ils sont ajoutés au jeu automatiquement."
+  },
+  "app.instance.bedrock.addons.downloads": {
+    "message": "{count} téléchargements"
+  },
+  "app.instance.bedrock.addons.install": {
+    "message": "Installer"
+  },
+  "app.instance.bedrock.addons.installed-empty": {
+    "message": "Aucun addon installé pour le moment."
+  },
+  "app.instance.bedrock.addons.installed-state": {
+    "message": "Installé"
+  },
+  "app.instance.bedrock.addons.installed-title": {
+    "message": "Addons installés"
+  },
+  "app.instance.bedrock.addons.installing": {
+    "message": "Installation..."
+  },
+  "app.instance.bedrock.addons.remove": {
+    "message": "Retirer"
+  },
+  "app.instance.bedrock.addons.remove-confirm": {
+    "message": "Clique encore pour retirer"
+  },
+  "app.instance.bedrock.addons.resource-pack": {
+    "message": "Ressources"
+  },
+  "app.instance.bedrock.addons.search-empty": {
+    "message": "Aucun addon trouvé."
+  },
+  "app.instance.bedrock.addons.search-placeholder": {
+    "message": "Rechercher un addon..."
+  },
+  "app.instance.bedrock.addons.sort-downloads": {
+    "message": "Téléchargements"
+  },
+  "app.instance.bedrock.addons.sort-label": {
+    "message": "Trier les addons"
+  },
+  "app.instance.bedrock.addons.sort-popularity": {
+    "message": "Popularité"
+  },
+  "app.instance.bedrock.addons.sort-updated": {
+    "message": "Mis à jour"
+  },
+  "app.instance.bedrock.addons.title": {
+    "message": "Addons Bedrock"
+  },
+  "app.instance.bedrock.description": {
+    "message": "Minecraft Bedrock est installé et mis à jour par le Microsoft Store. Cette instance ne peut pas être modifiée ; utilise le bouton Jouer pour lancer le jeu."
+  },
+  "app.instance.bedrock.label": {
+    "message": "Minecraft Bedrock"
+  },
+  "app.instance.bedrock.title": {
+    "message": "Minecraft Bedrock"
+  },
   "app.instance.card.icon-alt": {
     "message": "Icône de l'instance"
   },
@@ -3509,6 +3578,57 @@
   "app.skins.apply-button": {
     "message": "Appliquer"
   },
+  "app.skins.browse-button": {
+    "message": "Naviguer"
+  },
+  "app.skins.browse.back": {
+    "message": "Retour"
+  },
+  "app.skins.browse.empty": {
+    "message": "Aucun skin trouvé."
+  },
+  "app.skins.browse.error": {
+    "message": "Impossible de charger les skins depuis laby.net."
+  },
+  "app.skins.browse.import-error": {
+    "message": "Impossible d'ajouter ce skin à ta bibliothèque."
+  },
+  "app.skins.browse.importing": {
+    "message": "Ajout..."
+  },
+  "app.skins.browse.load-more": {
+    "message": "Charger plus"
+  },
+  "app.skins.browse.retry": {
+    "message": "Réessayer"
+  },
+  "app.skins.browse.search-placeholder": {
+    "message": "Rechercher par nom ou tag"
+  },
+  "app.skins.browse.sort-label": {
+    "message": "Trier les skins"
+  },
+  "app.skins.browse.sort-latest": {
+    "message": "Nouveautés"
+  },
+  "app.skins.browse.sort-most-used": {
+    "message": "Les plus utilisés"
+  },
+  "app.skins.browse.sort-trending-24h": {
+    "message": "Tendances (24 h)"
+  },
+  "app.skins.browse.sort-trending-30d": {
+    "message": "Tendances (30 jours)"
+  },
+  "app.skins.browse.sort-trending-7d": {
+    "message": "Tendances (7 jours)"
+  },
+  "app.skins.browse.source-note": {
+    "message": "Les skins proviennent de laby.net. Clique sur un skin pour l'ajouter à ta bibliothèque."
+  },
+  "app.skins.browse.title": {
+    "message": "Bibliothèque de skins"
+  },
   "app.skins.delete-button": {
     "message": "Supprimer le skin"
   },
@@ -4213,6 +4333,9 @@
   },
   "hosting.local.delete.username-placeholder": {
     "message": "Ton pseudo"
+  },
+  "hosting.local.domain-retry": {
+    "message": "Mettre à jour le domaine"
   },
   "hosting.local.empty": {
     "message": "Aucun serveur. Crée ton premier serveur pour commencer."
@@ -5407,65 +5530,5 @@
   },
   "settings.sidebar.label.display": {
     "message": "Affichage"
-  },
-  "app.skins.browse-button": {
-    "message": "Naviguer"
-  },
-  "app.skins.browse.title": {
-    "message": "Bibliothèque de skins"
-  },
-  "app.skins.browse.search-placeholder": {
-    "message": "Rechercher par nom ou tag"
-  },
-  "app.skins.browse.sort-label": {
-    "message": "Trier les skins"
-  },
-  "app.skins.browse.sort-trending-24h": {
-    "message": "Tendances (24 h)"
-  },
-  "app.skins.browse.sort-trending-7d": {
-    "message": "Tendances (7 jours)"
-  },
-  "app.skins.browse.sort-trending-30d": {
-    "message": "Tendances (30 jours)"
-  },
-  "app.skins.browse.sort-most-used": {
-    "message": "Les plus utilisés"
-  },
-  "app.skins.browse.sort-latest": {
-    "message": "Nouveautés"
-  },
-  "app.skins.browse.source-note": {
-    "message": "Les skins proviennent de laby.net. Clique sur un skin pour l'ajouter à ta bibliothèque."
-  },
-  "app.skins.browse.back": {
-    "message": "Retour"
-  },
-  "app.skins.browse.empty": {
-    "message": "Aucun skin trouvé."
-  },
-  "app.skins.browse.error": {
-    "message": "Impossible de charger les skins depuis laby.net."
-  },
-  "app.skins.browse.retry": {
-    "message": "Réessayer"
-  },
-  "app.skins.browse.load-more": {
-    "message": "Charger plus"
-  },
-  "app.skins.browse.importing": {
-    "message": "Ajout..."
-  },
-  "app.skins.browse.import-error": {
-    "message": "Impossible d'ajouter ce skin à ta bibliothèque."
-  },
-  "app.instance.bedrock.label": {
-    "message": "Minecraft Bedrock"
-  },
-  "app.instance.bedrock.title": {
-    "message": "Minecraft Bedrock"
-  },
-  "app.instance.bedrock.description": {
-    "message": "Minecraft Bedrock est installé et mis à jour par le Microsoft Store. Cette instance ne peut pas être modifiée ; utilise le bouton Jouer pour lancer le jeu."
   }
 }

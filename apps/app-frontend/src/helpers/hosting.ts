@@ -149,6 +149,10 @@ export async function hostingRetryTunnel(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_retry_tunnel', { id })
 }
 
+export async function hostingRetryDomain(id: string): Promise<HostingServer> {
+	return await invoke<HostingServer>('plugin:hosting|hosting_retry_domain', { id })
+}
+
 export async function hostingStop(id: string): Promise<HostingServer> {
 	return await invoke<HostingServer>('plugin:hosting|hosting_stop', { id })
 }

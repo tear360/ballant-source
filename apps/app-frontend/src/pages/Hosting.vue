@@ -35,6 +35,7 @@ import {
 	hostingStart,
 	hostingStop,
 	hostingVersions,
+	HOSTING_DOMAIN,
 } from '@/helpers/hosting'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
 
@@ -312,6 +313,9 @@ async function confirmDeleteServer() {
 }
 
 function addressFor(server: HostingServer): string | null {
+	if (server.subdomain && (server.custom_address || server.address)) {
+		return `${server.subdomain}.${HOSTING_DOMAIN}`
+	}
 	return server.custom_address ?? server.address
 }
 

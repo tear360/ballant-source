@@ -70,6 +70,7 @@ import {
 	hostingPlayers,
 	hostingReadFile,
 	hostingRenamePath,
+	hostingRetryDomain,
 	hostingRetryTunnel,
 	type HostingSearchHit,
 	hostingSearchProjects,
@@ -110,6 +111,10 @@ const messages = defineMessages({
 	address: { id: 'hosting.local.address', defaultMessage: 'Adresse pour tes amis' },
 	connecting: { id: 'hosting.local.connecting', defaultMessage: 'Préparation du tunnel...' },
 	tunnelRetry: { id: 'hosting.local.tunnel-retry', defaultMessage: 'Réessayer le tunnel' },
+	domainRetry: {
+		id: 'hosting.local.domain-retry',
+		defaultMessage: 'Mettre à jour le domaine',
+	},
 	localAddress: { id: 'hosting.local.local-address', defaultMessage: 'Adresse locale' },
 	copied: { id: 'hosting.local.copied', defaultMessage: 'Adresse copiée' },
 	copy: { id: 'hosting.local.copy', defaultMessage: 'Copier l’adresse' },
@@ -404,6 +409,7 @@ const error = ref('')
 const statusError = ref('')
 const busy = ref(false)
 const retryingTunnel = ref(false)
+const retryingDomain = ref(false)
 const copying = ref(false)
 const deleteModal = ref<InstanceType<typeof DeleteServerModal> | null>(null)
 
@@ -516,8 +522,28 @@ async function confirmDeleteServer() {
 	}
 }
 
+const domainAddress = computed(() =>
+	server.value?.subdomain ? `${server.value.subdomain}.${HOSTING_DOMAIN}` : null,
+)
+const displayAddress = computed(
+	() => domainAddress.value ?? server.value?.custom_address ?? server.value?.address ?? '',
+)
+
+async function retryDomain() {
+	if (!server.value || retryingDomain.value) return
+	error.value = ''
+	retryingDomain.value = true
+	try {
+		server.value = await hostingRetryDomain(server.value.id)
+	} catch (e) {
+		error.value = cleanError(e)
+	} finally {
+		retryingDomain.value = false
+	}
+}
+
 async function copyAddress() {
-	const address = server.value?.custom_address ?? server.value?.address
+	const address = displayAddress.value
 	if (!address) return
 	try {
 		await navigator.clipboard.writeText(address)
@@ -1924,7 +1950,7 @@ onUnmounted(() => {
 					<div v-if="server.custom_address || server.address" class="mt-2 flex flex-col gap-2">
 						<div class="flex items-center justify-between gap-2">
 							<code class="min-w-0 select-all break-all font-mono text-base text-contrast">
-								{{ server.custom_address ?? server.address }}
+								{{ displayAddress }}
 							</code>
 							<Button type="outlined" size="sm" @click="copyAddress">
 								<CheckIcon v-if="copying" class="text-green" />
@@ -1933,14 +1959,22 @@ onUnmounted(() => {
 							</Button>
 						</div>
 						<code
-							v-if="server.custom_address && server.address"
+							v-if="server.address && (server.custom_address || server.subdomain)"
 							class="block select-all break-all font-mono text-xs text-secondary"
 						>
 							tunnel : {{ server.address }}
 						</code>
-						<p v-if="server.domain_error" class="m-0 break-words text-sm text-red">
-							{{ server.domain_error }}
-						</p>
+						<div
+							v-if="server.domain_error"
+							class="flex flex-wrap items-center justify-between gap-2"
+						>
+							<p class="m-0 min-w-0 flex-1 break-words text-sm text-red">
+								{{ server.domain_error }}
+							</p>
+							<Button type="outlined" size="sm" :loading="retryingDomain" @click="retryDomain">
+								{{ formatMessage(messages.domainRetry) }}
+							</Button>
+						</div>
 					</div>
 					<div
 						v-else-if="server.tunnel_error"

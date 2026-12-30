@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use tauri::ipc::Channel;
 use tauri::plugin::TauriPlugin;
@@ -36,6 +37,7 @@ pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
             hosting_update_settings,
             hosting_set_icon,
             hosting_retry_tunnel,
+            hosting_retry_domain,
             hosting_stop,
             hosting_status,
             hosting_logs,
@@ -195,6 +197,7 @@ struct RunningServer {
     tunnel_error: Arc<Mutex<Option<String>>>,
     custom_address: Arc<Mutex<Option<String>>>,
     domain_error: Arc<Mutex<Option<String>>>,
+    stop_sync: Arc<AtomicBool>,
 }
 
 static RUNNING: LazyLock<Mutex<HashMap<String, RunningServer>>> =
@@ -388,6 +391,89 @@ async fn sync_srv_record(
         Ok(_) => (Some(format!("{subdomain}.{DEFAULT_DOMAIN}")), None),
         Err(error) => (None, Some(error.to_string())),
     }
+}
+
+async fn sync_srv_record_retry(
+    server: &LocalServer,
+    tunnel_address: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let has_subdomain = server
+        .subdomain
+        .as_deref()
+        .is_some_and(|s| !s.is_empty());
+    if !has_subdomain || tunnel_address.is_none() {
+        return (None, None);
+    }
+    let mut last_error = None;
+    for attempt in 0..3 {
+        let (custom_address, domain_error) =
+            sync_srv_record(server, tunnel_address).await;
+        if custom_address.is_some() {
+            return (custom_address, None);
+        }
+        last_error = domain_error;
+        if attempt < 2 {
+            tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+        }
+    }
+    (None, last_error)
+}
+
+/// Keeps the DNS record in sync with the current tunnel address while the
+/// server runs. Transient DNS relay failures heal automatically.
+fn spawn_srv_sync_task(
+    server: LocalServer,
+    address: Arc<Mutex<Option<String>>>,
+    custom_address: Arc<Mutex<Option<String>>>,
+    domain_error: Arc<Mutex<Option<String>>>,
+    stop: Arc<AtomicBool>,
+) {
+    if server.subdomain.as_deref().is_none_or(|s| s.is_empty()) {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut synced: Option<String> = None;
+        if custom_address.lock().await.is_some() {
+            synced = address.lock().await.clone();
+        }
+        let mut delay_ms: u64 = 2500;
+        loop {
+            tokio::time::sleep(tokio::time::Duration::from_millis(delay_ms)).await;
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let Some(current) = address.lock().await.clone() else {
+                delay_ms = 2500;
+                continue;
+            };
+            if synced.as_deref() == Some(current.as_str())
+                && custom_address.lock().await.is_some()
+            {
+                delay_ms = 5000;
+                continue;
+            }
+            let (custom, error) =
+                sync_srv_record(&server, Some(&current)).await;
+            if stop.load(Ordering::Relaxed) {
+                if custom.is_some() {
+                    delete_srv_record(&server).await;
+                }
+                break;
+            }
+            match custom {
+                Some(value) => {
+                    *custom_address.lock().await = Some(value);
+                    *domain_error.lock().await = None;
+                    synced = Some(current);
+                    delay_ms = 5000;
+                }
+                None => {
+                    *domain_error.lock().await = error;
+                    delay_ms = (delay_ms + 2500).min(15000);
+                }
+            }
+        }
+    });
 }
 
 async fn root_dir() -> anyhow::Result<PathBuf> {
@@ -854,6 +940,7 @@ async fn wait_for_tunnel(
 }
 
 async fn stop_entry(mut entry: RunningServer) {
+    entry.stop_sync.store(true, Ordering::Relaxed);
     entry.stdin = None;
     let _ = entry.child.kill().await;
     let _ = entry.child.wait().await;
@@ -1472,7 +1559,17 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
     };
     wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
     let (custom_address, domain_error) =
-        sync_srv_record(&server, address.lock().await.as_deref()).await;
+        sync_srv_record_retry(&server, address.lock().await.as_deref()).await;
+    let custom_address = Arc::new(Mutex::new(custom_address));
+    let domain_error = Arc::new(Mutex::new(domain_error));
+    let stop_sync = Arc::new(AtomicBool::new(false));
+    spawn_srv_sync_task(
+        server.clone(),
+        address.clone(),
+        custom_address.clone(),
+        domain_error.clone(),
+        stop_sync.clone(),
+    );
 
     RUNNING.lock().await.insert(
         id.clone(),
@@ -1483,8 +1580,9 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
             tunnel,
             address: address.clone(),
             tunnel_error: tunnel_error.clone(),
-            custom_address: Arc::new(Mutex::new(custom_address)),
-            domain_error: Arc::new(Mutex::new(domain_error)),
+            custom_address,
+            domain_error,
+            stop_sync,
         },
     );
 
@@ -1495,7 +1593,7 @@ pub async fn hosting_start(id: String) -> Result<HostingServerView> {
 pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
     let (dir, mut server) = find_server(&id).await?;
     ensure_server_identity(&mut server).await?;
-    let (address, tunnel_error, old_tunnel) = {
+    let (address, tunnel_error, custom_address_arc, domain_error_arc, old_tunnel) = {
         let mut map = RUNNING.lock().await;
         let Some(entry) = map.get_mut(&id) else {
             return Err(anyhow!("Le serveur n'est pas démarré").into());
@@ -1503,7 +1601,13 @@ pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
         let old = entry.tunnel.take();
         *entry.address.lock().await = None;
         *entry.tunnel_error.lock().await = None;
-        (entry.address.clone(), entry.tunnel_error.clone(), old)
+        (
+            entry.address.clone(),
+            entry.tunnel_error.clone(),
+            entry.custom_address.clone(),
+            entry.domain_error.clone(),
+            old,
+        )
     };
     if let Some(mut child) = old_tunnel {
         let _ = child.kill().await;
@@ -1518,18 +1622,42 @@ pub async fn hosting_retry_tunnel(id: String) -> Result<HostingServerView> {
     };
     wait_for_tunnel(&address, &tunnel_error, &mut tunnel).await;
     let (custom_address, domain_error) =
-        sync_srv_record(&server, address.lock().await.as_deref()).await;
+        sync_srv_record_retry(&server, address.lock().await.as_deref()).await;
+    *custom_address_arc.lock().await = custom_address;
+    *domain_error_arc.lock().await = domain_error;
     {
         let mut map = RUNNING.lock().await;
         if let Some(entry) = map.get_mut(&id) {
             entry.tunnel = tunnel.take();
-            entry.custom_address = Arc::new(Mutex::new(custom_address));
-            entry.domain_error = Arc::new(Mutex::new(domain_error));
         }
     }
     if let Some(mut child) = tunnel {
         let _ = child.kill().await;
         let _ = child.wait().await;
+    }
+    Ok(view_for(&dir, server).await)
+}
+
+#[tauri::command]
+pub async fn hosting_retry_domain(id: String) -> Result<HostingServerView> {
+    let (dir, mut server) = find_server(&id).await?;
+    ensure_server_identity(&mut server).await?;
+    let handles = {
+        let map = RUNNING.lock().await;
+        map.get(&id).map(|entry| {
+            (
+                entry.address.clone(),
+                entry.custom_address.clone(),
+                entry.domain_error.clone(),
+            )
+        })
+    };
+    if let Some((address, custom_address, domain_error)) = handles {
+        let current = address.lock().await.clone();
+        let (next_custom, next_error) =
+            sync_srv_record_retry(&server, current.as_deref()).await;
+        *custom_address.lock().await = next_custom;
+        *domain_error.lock().await = next_error;
     }
     Ok(view_for(&dir, server).await)
 }
