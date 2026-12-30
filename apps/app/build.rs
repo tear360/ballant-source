@@ -516,7 +516,7 @@ fn main() {
                     ),
             )
             .plugin(
-                "bedrock_addons",
+                "bedrock-addons",
                 InlinedPlugin::new()
                     .commands(&[
                         "bedrock_addons_search",

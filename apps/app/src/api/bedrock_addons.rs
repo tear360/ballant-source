@@ -16,7 +16,7 @@ const MAX_ADDON_SIZE: u64 = 200 * 1024 * 1024;
 const API_KEY_FILE: &str = "curseforge-api-key.txt";
 
 pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
-    tauri::plugin::Builder::new("bedrock_addons")
+    tauri::plugin::Builder::new("bedrock-addons")
         .invoke_handler(tauri::generate_handler![
             bedrock_addons_search,
             bedrock_addons_install,

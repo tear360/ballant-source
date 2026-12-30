@@ -38,7 +38,7 @@ export async function bedrockAddonsSearch(
 	query: string,
 	options?: { sort?: 'popularity' | 'downloads' | 'updated'; offset?: number },
 ): Promise<BedrockAddonSearchResults> {
-	return await invoke<BedrockAddonSearchResults>('plugin:bedrock_addons|bedrock_addons_search', {
+	return await invoke<BedrockAddonSearchResults>('plugin:bedrock-addons|bedrock_addons_search', {
 		query,
 		sort: options?.sort ?? 'popularity',
 		offset: options?.offset ?? 0,
@@ -46,15 +46,15 @@ export async function bedrockAddonsSearch(
 }
 
 export async function bedrockAddonsInstall(projectId: number): Promise<BedrockInstalledAddon> {
-	return await invoke<BedrockInstalledAddon>('plugin:bedrock_addons|bedrock_addons_install', {
+	return await invoke<BedrockInstalledAddon>('plugin:bedrock-addons|bedrock_addons_install', {
 		projectId,
 	})
 }
 
 export async function bedrockAddonsInstalled(): Promise<BedrockInstalledAddon[]> {
-	return await invoke<BedrockInstalledAddon[]>('plugin:bedrock_addons|bedrock_addons_installed')
+	return await invoke<BedrockInstalledAddon[]>('plugin:bedrock-addons|bedrock_addons_installed')
 }
 
 export async function bedrockAddonsRemove(projectId: number): Promise<void> {
-	await invoke('plugin:bedrock_addons|bedrock_addons_remove', { projectId })
+	await invoke('plugin:bedrock-addons|bedrock_addons_remove', { projectId })
 }
