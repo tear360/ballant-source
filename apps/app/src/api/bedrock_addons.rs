@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use tauri::plugin::TauriPlugin;
 use tauri_plugin_http::reqwest;
 
-const USER_AGENT: &str = "Ballant/1.0.10 (https://github.com/tear360/ballant-source)";
-const CF_API: &str = "https://api.curse.tools/v1/cf";
+const USER_AGENT: &str = "Ballant/1.0.11 (https://github.com/tear360/ballant-source)";
+const CF_OFFICIAL_API: &str = "https://api.curseforge.com/v1";
+const CF_PUBLIC_RELAY: &str = "https://api.curse.tools/v1/cf";
 const CF_MINECRAFT_GAME_ID: u32 = 432;
 const CF_BEDROCK_ADDONS_CLASS_ID: u32 = 4559;
 const MAX_ADDON_SIZE: u64 = 200 * 1024 * 1024;
+const API_KEY_FILE: &str = "curseforge-api-key.txt";
 
 pub fn init<R: tauri::Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("bedrock_addons")
@@ -63,6 +65,12 @@ pub struct BedrockInstalledAddon {
     pub packs: Vec<BedrockInstalledPack>,
 }
 
+struct CfSource {
+    name: &'static str,
+    base: String,
+    api_key: Option<String>,
+}
+
 fn http_client() -> anyhow::Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .user_agent(USER_AGENT)
@@ -70,13 +78,57 @@ fn http_client() -> anyhow::Result<reqwest::Client> {
         .build()?)
 }
 
-async fn cf_get_json(url: &str) -> anyhow::Result<Value> {
-    let client = http_client()?;
-    let response = client
-        .get(url)
-        .header(reqwest::header::ACCEPT, "application/json")
-        .send()
-        .await?;
+async fn curseforge_api_key() -> Option<String> {
+    for variable in ["CURSEFORGE_API_KEY", "CF_API_KEY"] {
+        if let Ok(key) = std::env::var(variable) {
+            let key = key.trim().to_string();
+            if !key.is_empty() {
+                return Some(key);
+            }
+        }
+    }
+    let state = theseus::State::get().await.ok()?;
+    let path = state
+        .directories
+        .config_dir
+        .join(API_KEY_FILE);
+    let text = tokio::fs::read_to_string(path).await.ok()?;
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+}
+
+async fn curseforge_sources() -> Vec<CfSource> {
+    let mut sources = Vec::new();
+    if let Some(key) = curseforge_api_key().await {
+        sources.push(CfSource {
+            name: "API officielle CurseForge",
+            base: CF_OFFICIAL_API.to_string(),
+            api_key: Some(key),
+        });
+    }
+    sources.push(CfSource {
+        name: "relais CurseForge public",
+        base: CF_PUBLIC_RELAY.to_string(),
+        api_key: None,
+    });
+    sources
+}
+
+async fn cf_request_json(
+    client: &reqwest::Client,
+    source: &CfSource,
+    path: &str,
+) -> anyhow::Result<Value> {
+    let url = format!("{}{}", source.base.trim_end_matches('/'), path);
+    let mut request = client
+        .get(&url)
+        .header(reqwest::header::ACCEPT, "application/json");
+    if let Some(key) = source.api_key.as_deref() {
+        request = request.header("x-api-key", key);
+    }
+    let response = request.send().await?;
     let status = response.status();
     let text = response.text().await?;
     let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -87,7 +139,40 @@ async fn cf_get_json(url: &str) -> anyhow::Result<Value> {
             .unwrap_or("erreur CurseForge");
         return Err(anyhow!("{message} (HTTP {})", status.as_u16()));
     }
+    if value.is_null() {
+        return Err(anyhow!("réponse CurseForge illisible"));
+    }
     Ok(value)
+}
+
+async fn cf_get_json(path: &str) -> anyhow::Result<Value> {
+    let client = http_client()?;
+    let sources = curseforge_sources().await;
+    let mut errors = Vec::new();
+    for source in &sources {
+        for attempt in 0..2 {
+            match cf_request_json(&client, source, path).await {
+                Ok(value) => return Ok(value),
+                Err(error) => {
+                    if attempt == 0 {
+                        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                    } else {
+                        errors.push(format!("{} : {error}", source.name));
+                    }
+                }
+            }
+        }
+    }
+    let mut message = format!(
+        "Aucune source CurseForge n'a répondu ({})",
+        errors.join(" ; ")
+    );
+    if !sources.iter().any(|source| source.api_key.is_some()) {
+        message.push_str(&format!(
+            ". Ajoute une clé API CurseForge dans {API_KEY_FILE} pour utiliser l'API officielle"
+        ));
+    }
+    Err(anyhow!(message))
 }
 
 #[tauri::command]
@@ -101,16 +186,15 @@ pub async fn bedrock_addons_search(
         Some("updated") => "3",
         _ => "2",
     };
-    let mut url = reqwest::Url::parse(&format!("{CF_API}/mods/search"))?;
-    url.query_pairs_mut()
-        .append_pair("gameId", &CF_MINECRAFT_GAME_ID.to_string())
-        .append_pair("classId", &CF_BEDROCK_ADDONS_CLASS_ID.to_string())
-        .append_pair("searchFilter", query.trim())
-        .append_pair("sortField", sort_field)
-        .append_pair("sortOrder", "desc")
-        .append_pair("pageSize", "20")
-        .append_pair("index", &offset.unwrap_or(0).to_string());
-    let response = cf_get_json(url.as_str())
+    let path = format!(
+        "/mods/search?gameId={}&classId={}&searchFilter={}&sortField={}&sortOrder=desc&pageSize=20&index={}",
+        CF_MINECRAFT_GAME_ID,
+        CF_BEDROCK_ADDONS_CLASS_ID,
+        urlencoding::encode(query.trim()),
+        sort_field,
+        offset.unwrap_or(0)
+    );
+    let response = cf_get_json(&path)
         .await
         .context("recherche CurseForge échouée")?;
     let hits = response["data"].as_array().cloned().unwrap_or_default();
@@ -296,9 +380,8 @@ pub async fn bedrock_addons_install(
     project_id: u64,
 ) -> Result<BedrockInstalledAddon> {
     let mojang = shared_mojang_dir()?;
-    let files_url =
-        format!("{CF_API}/mods/{project_id}/files?pageSize=50&index=0");
-    let files = cf_get_json(&files_url)
+    let files_path = format!("/mods/{project_id}/files?pageSize=50&index=0");
+    let files = cf_get_json(&files_path)
         .await
         .context("liste des fichiers CurseForge indisponible")?;
     let list = files["data"].as_array().cloned().unwrap_or_default();
@@ -315,32 +398,28 @@ pub async fn bedrock_addons_install(
     {
         return Err(anyhow!("Nom de fichier CurseForge invalide").into());
     }
-    let download_url = file["downloadUrl"]
-        .as_str()
-        .map(str::to_string)
-        .unwrap_or_else(|| {
-            let id = file["id"].as_u64().unwrap_or(0);
-            format!(
-                "https://edge.forgecdn.net/files/{}/{}/{}",
-                id / 1000,
-                id % 1000,
-                file_name
-            )
-        });
-    let url = reqwest::Url::parse(&download_url)?;
-    let host = url.host_str().unwrap_or_default();
-    if url.scheme() != "https" || !host.ends_with("forgecdn.net") {
-        return Err(anyhow!("URL de téléchargement CurseForge non sécurisée").into());
-    }
     let client = http_client()?;
-    let response = client.get(url).send().await?.error_for_status()?;
-    if response.content_length().unwrap_or(0) > MAX_ADDON_SIZE {
-        return Err(anyhow!("Fichier d'addon trop volumineux").into());
+    let candidates = addon_download_urls(&file, &file_name);
+    if candidates.is_empty() {
+        return Err(anyhow!("URL de téléchargement CurseForge absente").into());
     }
-    let bytes = response.bytes().await?;
-    if bytes.len() as u64 > MAX_ADDON_SIZE {
-        return Err(anyhow!("Fichier d'addon trop volumineux").into());
+    let mut bytes = None;
+    let mut download_errors = Vec::new();
+    for candidate in &candidates {
+        match download_addon_file(&client, candidate).await {
+            Ok(downloaded) => {
+                bytes = Some(downloaded);
+                break;
+            }
+            Err(error) => download_errors.push(error.to_string()),
+        }
     }
+    let bytes = bytes.ok_or_else(|| {
+        anyhow!(
+            "Téléchargement de l'addon échoué ({})",
+            download_errors.join(" ; ")
+        )
+    })?;
 
     let temp = tempfile::tempdir()?;
     let extract_result: anyhow::Result<()> = (|| {
@@ -450,7 +529,7 @@ pub async fn bedrock_addons_install(
         return Err(anyhow!("Cet addon ne contient aucun pack compatible").into());
     }
 
-    let info = cf_get_json(&format!("{CF_API}/mods/{project_id}"))
+    let info = cf_get_json(&format!("/mods/{project_id}"))
         .await
         .unwrap_or(Value::Null);
     let data = &info["data"];
@@ -501,6 +580,54 @@ pub async fn bedrock_addons_remove(project_id: u64) -> Result<()> {
     }
     save_installed(&manifest_path, &stored)?;
     Ok(())
+}
+
+fn is_forgecdn_url(input: &str) -> bool {
+    reqwest::Url::parse(input).ok().is_some_and(|url| {
+        url.scheme() == "https"
+            && url
+                .host_str()
+                .is_some_and(|host| host.ends_with("forgecdn.net"))
+    })
+}
+
+fn addon_download_urls(file: &Value, file_name: &str) -> Vec<String> {
+    let mut urls = Vec::new();
+    if let Some(url) = file["downloadUrl"].as_str() {
+        if is_forgecdn_url(url) {
+            urls.push(url.to_string());
+        }
+    }
+    let id = file["id"].as_u64().unwrap_or(0);
+    if id > 0 {
+        let encoded = urlencoding::encode(file_name);
+        for host in ["mediafilez.forgecdn.net", "edge.forgecdn.net"] {
+            let candidate = format!(
+                "https://{host}/files/{}/{}/{encoded}",
+                id / 1000,
+                id % 1000
+            );
+            if !urls.contains(&candidate) {
+                urls.push(candidate);
+            }
+        }
+    }
+    urls
+}
+
+async fn download_addon_file(
+    client: &reqwest::Client,
+    url: &str,
+) -> anyhow::Result<Vec<u8>> {
+    let response = client.get(url).send().await?.error_for_status()?;
+    if response.content_length().unwrap_or(0) > MAX_ADDON_SIZE {
+        return Err(anyhow!("fichier trop volumineux"));
+    }
+    let bytes = response.bytes().await?;
+    if bytes.len() as u64 > MAX_ADDON_SIZE {
+        return Err(anyhow!("fichier trop volumineux"));
+    }
+    Ok(bytes.to_vec())
 }
 
 fn collect_pack_roots(dir: &Path, roots: &mut Vec<PathBuf>) {

@@ -112,6 +112,7 @@
 		"users:default",
 		"utils:default",
 		"ads:default",
+		"bedrock_addons:default",
 		"friends:default",
 		"hosting:default",
 		"worlds:default"
