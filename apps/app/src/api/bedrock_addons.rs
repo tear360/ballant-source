@@ -422,30 +422,9 @@ pub async fn bedrock_addons_install(
     })?;
 
     let temp = tempfile::tempdir()?;
-    let extract_result: anyhow::Result<()> = (|| {
-        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes))
-            .context("archive d'addon illisible")?;
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index)?;
-            let Some(enclosed) = entry.enclosed_name() else {
-                continue;
-            };
-            let out = temp.path().join(enclosed);
-            if entry.is_dir() {
-                std::fs::create_dir_all(&out)?;
-            } else {
-                if let Some(parent) = out.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                let mut outfile = std::fs::File::create(&out)?;
-                let mut buffer = Vec::new();
-                entry.read_to_end(&mut buffer)?;
-                std::io::Write::write_all(&mut outfile, &buffer)?;
-            }
-        }
-        Ok(())
-    })();
-    extract_result.map_err(|error| anyhow!("Extraction de l'addon échouée : {error}"))?;
+    extract_zip(&bytes, temp.path())
+        .map_err(|error| anyhow!("Extraction de l'addon échouée : {error}"))?;
+    expand_nested_archives(temp.path(), 0)?;
 
     let mut packs_found: Vec<(PathBuf, Value)> = Vec::new();
     let mut roots = Vec::new();
@@ -455,7 +434,8 @@ pub async fn bedrock_addons_install(
         let Ok(text) = std::fs::read_to_string(&manifest_path) else {
             continue;
         };
-        let Ok(manifest) = serde_json::from_str::<Value>(&text) else {
+        let text = text.trim_start_matches('\u{feff}');
+        let Ok(manifest) = serde_json::from_str::<Value>(text) else {
             continue;
         };
         packs_found.push((root, manifest));
@@ -628,6 +608,74 @@ async fn download_addon_file(
         return Err(anyhow!("fichier trop volumineux"));
     }
     Ok(bytes.to_vec())
+}
+
+fn extract_zip(bytes: &[u8], destination: &Path) -> anyhow::Result<()> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
+        .context("archive d'addon illisible")?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        let Some(enclosed) = entry.enclosed_name() else {
+            continue;
+        };
+        let out = destination.join(enclosed);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&out)?;
+        } else {
+            if let Some(parent) = out.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let mut buffer = Vec::new();
+            entry.read_to_end(&mut buffer)?;
+            std::fs::write(&out, &buffer)?;
+        }
+    }
+    Ok(())
+}
+
+/// `.mcaddon` files are zip archives that contain `.mcpack` zip archives.
+/// Extract those nested archives next to the originals so the packs inside are found.
+fn expand_nested_archives(dir: &Path, depth: u32) -> anyhow::Result<()> {
+    if depth >= 3 {
+        return Ok(());
+    }
+    let mut nested = Vec::new();
+    for entry in std::fs::read_dir(dir)?.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            expand_nested_archives(&path, depth)?;
+        } else if path.is_file() {
+            let is_archive = path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    matches!(ext.to_lowercase().as_str(), "mcpack" | "mcaddon" | "zip")
+                });
+            if is_archive {
+                nested.push(path);
+            }
+        }
+    }
+    for path in nested {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let stem = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("pack")
+            .to_string();
+        let destination = path
+            .parent()
+            .unwrap_or(dir)
+            .join(format!("{stem}__extracted"));
+        if extract_zip(&bytes, &destination).is_ok() {
+            let _ = expand_nested_archives(&destination, depth + 1);
+        } else {
+            let _ = std::fs::remove_dir_all(&destination);
+        }
+    }
+    Ok(())
 }
 
 fn collect_pack_roots(dir: &Path, roots: &mut Vec<PathBuf>) {
