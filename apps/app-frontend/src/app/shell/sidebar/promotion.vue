@@ -7,7 +7,6 @@ import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useSidebarSize } from '@/app/shell/sidebar/sidebar-size'
-import { init_ads_window } from '@/helpers/ads.js'
 
 const { formatMessage } = useVIntl()
 const messages = defineMessages({
@@ -71,7 +70,6 @@ watch(adSize, updateAdPosition)
 
 function updateAdPosition() {
 	if (adsWrapper.value) {
-		init_ads_window()
 		initDevicePixelRatioWatcher()
 	}
 }

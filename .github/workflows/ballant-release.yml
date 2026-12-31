@@ -1,0 +1,245 @@
+name: Ballant release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ballant-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-linux:
+    name: Build Linux deb
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libseccomp-dev xvfb dbus-x11
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set application version
+        run: |
+          node -e "
+            const fs = require('fs');
+            const version = process.env.VERSION;
+            const pkgPath = 'apps/app-frontend/package.json';
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+            pkg.version = version;
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, '\t') + '\n');
+          "
+          sed -i "0,/^version = \".*\"/s//version = \"${VERSION}\"/" apps/app/Cargo.toml
+
+      - name: Set environment file
+        run: cp packages/app-lib/.env.prod packages/app-lib/.env
+
+      - name: Build Linux app
+        run: pnpm --filter @modrinth/app build --bundles deb
+        env:
+          CI: true
+          SQLX_OFFLINE: 'true'
+
+      - name: Smoke test Linux app
+        run: |
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          export WEBKIT_DISABLE_DMABUF_RENDERER=1
+          timeout 30s dbus-run-session -- xvfb-run -a bash -c '
+            ./target/release/Ballant &
+            pid=$!
+            sleep 15
+            if ! kill -0 $pid 2>/dev/null; then
+              echo "Ballant exited during startup smoke test"
+              wait $pid || true
+              exit 1
+            fi
+            kill $pid
+            wait $pid || true
+          '
+        env:
+          CI: true
+
+      - name: Upload deb package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ballant-linux-deb
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set application version
+        shell: bash
+        run: |
+          node -e "
+            const fs = require('fs');
+            const version = process.env.VERSION;
+            const pkgPath = 'apps/app-frontend/package.json';
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+            pkg.version = version;
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, '\t') + '\n');
+          "
+          sed -i "0,/^version = \".*\"/s//version = \"${VERSION}\"/" apps/app/Cargo.toml
+
+      - name: Set environment file
+        shell: bash
+        run: cp packages/app-lib/.env.prod packages/app-lib/.env
+
+      - name: Build Windows app
+        shell: bash
+        run: pnpm --filter @modrinth/app build --no-bundle
+        env:
+          CI: true
+          SQLX_OFFLINE: 'true'
+
+      - name: Smoke test Windows app
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "target/release/Ballant.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($process.HasExited) {
+            throw "Ballant exited during startup smoke test with code $($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id -Force
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$env:VERSION" "apps/app/inno/ballant.iss"
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ballant-windows-installer
+          path: Ballant/Ballant_*_x64-setup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs:
+      - build-linux
+      - build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums and changelog
+        run: |
+          cd dist
+          sha256sum *.deb *.exe > SHA256SUMS
+          cat SHA256SUMS
+          cd ..
+          VERSION="${GITHUB_REF_NAME#v}"
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)
+          {
+            echo "Version ${VERSION} de Ballant."
+            echo
+            if [ -n "$PREVIOUS_TAG" ]; then
+              echo "## Changements"
+              echo
+              git log --pretty=format:'- %s' "${PREVIOUS_TAG}..${GITHUB_SHA}"
+              echo
+              echo
+            fi
+            echo "## Installateurs"
+            echo
+            echo "- \`Ballant_${VERSION}_x64-setup.exe\` (Windows x64, Inno Setup)"
+            echo "- \`Ballant_${VERSION}_amd64.deb\` (Linux x64)"
+            echo
+            echo "## Sommes de contrôle"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } > release-notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "Ballant ${GITHUB_REF_NAME#v}" \
+              --notes-file release-notes.md \
+              dist/*.exe dist/*.deb dist/SHA256SUMS
+          fi

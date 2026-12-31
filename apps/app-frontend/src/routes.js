@@ -16,7 +16,7 @@ export default new createRouter({
 		{
 			path: '/browse/:projectType',
 			name: 'Discover content',
-			component: () => import('@/features/browse/pages/BrowsePage.vue'),
+			component: () => import('@/features/browse/pages/BrowseRoutePage.vue'),
 			meta: {
 				saveScroll: true,
 			},

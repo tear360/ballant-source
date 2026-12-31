@@ -67,6 +67,8 @@ pnpm app:dev
 
 Le lanceur desktop est dans `apps/app`, son interface est dans `apps/app-frontend`.
 
-## Licence
+## Licence et mentions
+
+Ballant n'est pas affilié à Modrinth ni à Mojang.
 
 All packages in this repository are licensed under their respective licenses. See the [copying guidelines](COPYING.md) for details, including restrictions on Modrinth branding.

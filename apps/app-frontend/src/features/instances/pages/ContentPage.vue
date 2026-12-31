@@ -1,6 +1,6 @@
 <template>
 	<ReadyTransition :pending="loading">
-		<BedrockAddons v-if="isBedrockInstance(instance)" />
+		<BedrockAddons v-if="isBedrockInstance(instance)" :instance-id="instance.id" />
 		<ContentPageLayout v-else :highlighted-item-id="highlightedItemId">
 			<template #modals="{ switchVersion }">
 				<SyncedContentModal ref="syncedContentModal" />
@@ -60,8 +60,8 @@ import { ref } from 'vue'
 
 import ExportModal from '@/components/ui/ExportModal.vue'
 import SyncedContentModal from '@/components/ui/instance/SyncedContentModal.vue'
-import BedrockAddons from '@/features/instances/bedrock/BedrockAddons.vue'
 import { isBedrockInstance } from '@/features/instances/bedrock'
+import BedrockAddons from '@/features/instances/bedrock/BedrockAddons.vue'
 import { useInstanceContentManager } from '@/features/instances/content/use-instance-content-manager'
 
 const {

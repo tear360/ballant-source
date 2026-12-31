@@ -5,10 +5,7 @@ import { injectModrinthClient, ServersManagePageIndex } from '@modrinth/ui'
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 
-import { config } from '@/config'
 import { useRootBreadcrumb } from '@/shared/breadcrumbs'
-
-const stripePublishableKey = (config.stripePublishableKey as string) || ''
 
 const client = injectModrinthClient()
 
@@ -29,8 +26,5 @@ const resolvedProducts = computed<Labrinth.Billing.Internal.Product[]>(() => pro
 </script>
 
 <template>
-	<ServersManagePageIndex
-		:stripe-publishable-key="stripePublishableKey"
-		:products="resolvedProducts"
-	/>
+	<ServersManagePageIndex stripe-publishable-key="" :products="resolvedProducts" />
 </template>

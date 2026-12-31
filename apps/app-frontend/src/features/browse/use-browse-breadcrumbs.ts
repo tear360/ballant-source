@@ -17,6 +17,10 @@ const messages = defineMessages({
 		id: 'app.browse.discover-servers',
 		defaultMessage: 'Discover servers',
 	},
+	discoverAddons: {
+		id: 'app.browse.discover-addons',
+		defaultMessage: 'Discover addons',
+	},
 	hosting: {
 		id: 'app.browse.breadcrumb.hosting',
 		defaultMessage: 'Hosting',
@@ -55,6 +59,9 @@ export function useBrowseBreadcrumbs({
 			displayedRoute.value.params.projectType === 'server'
 		) {
 			return formatMessage(messages.discoverServers)
+		}
+		if (displayedRoute.value.params.projectType === 'addon') {
+			return formatMessage(messages.discoverAddons)
 		}
 		return formatMessage(messages.discoverProjectType, {
 			projectType: formatProjectTypeSentence(
