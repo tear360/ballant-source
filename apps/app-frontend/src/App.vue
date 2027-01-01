@@ -453,6 +453,7 @@ onMounted(async () => {
 		const listeners = await Promise.all([
 			listen('edit-menu://undo', () => handleEditMenuAction('undo')),
 			listen('edit-menu://redo', () => handleEditMenuAction('redo')),
+			listen('ballant://new-instance', () => installationModal.value?.show()),
 		])
 		unlistenEditMenu = () => listeners.forEach((unlisten) => unlisten())
 	} catch (error) {

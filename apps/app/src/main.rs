@@ -7,7 +7,10 @@
 use anyhow::Context;
 use native_dialog::{DialogBuilder, MessageLevel};
 use std::env;
-use tauri::{Listener, Manager};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Listener, Manager};
 use tauri_plugin_fs::FsExt;
 use theseus::prelude::*;
 
@@ -86,6 +89,121 @@ fn fit_window_to_screen(window: &tauri::Window) {
         let y = work_y + (work_height - outer.height as i32) / 2;
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
     }
+}
+
+static QUITTING: AtomicBool = AtomicBool::new(false);
+static RUN_IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+const TRAY_ID: &str = "main-tray";
+
+fn run_in_background_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join("run-in-background.json"))
+}
+
+fn load_run_in_background(app: &tauri::AppHandle) -> bool {
+    let Some(path) = run_in_background_path(app) else {
+        return false;
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    serde_json::from_str::<bool>(&text).unwrap_or(false)
+}
+
+fn save_run_in_background(app: &tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let Some(path) = run_in_background_path(app) else {
+        return Err("Dossier de configuration introuvable".to_string());
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let text = serde_json::to_string(&enabled).map_err(|error| error.to_string())?;
+    std::fs::write(path, text).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn get_run_in_background() -> bool {
+    RUN_IN_BACKGROUND.load(Ordering::SeqCst)
+}
+
+#[tauri::command]
+fn set_run_in_background(enabled: bool, app: tauri::AppHandle) -> Result<(), String> {
+    save_run_in_background(&app, enabled)?;
+    RUN_IN_BACKGROUND.store(enabled, Ordering::SeqCst);
+    if enabled {
+        if let Err(error) = setup_tray(&app) {
+            tracing::warn!("Failed to create tray icon: {error}");
+        }
+    } else {
+        let _ = app.remove_tray_by_id(TRAY_ID);
+    }
+    Ok(())
+}
+
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    if app.tray_by_id(TRAY_ID).is_some() {
+        return Ok(());
+    }
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "show", "Rouvrir", true, None::<&str>)?,
+            &MenuItem::with_id(
+                app,
+                "new_instance",
+                "Nouvelle instance",
+                true,
+                None::<&str>,
+            )?,
+            &MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?,
+        ],
+    )?;
+
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID)
+        .menu(&menu)
+        .tooltip("Ballant")
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
+            "new_instance" => {
+                show_main_window(app);
+                if let Some(window) = app.get_window("main") {
+                    let _ = window.emit("ballant://new-instance", ());
+                }
+            }
+            "quit" => {
+                QUITTING.store(true, Ordering::SeqCst);
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        tray = tray.icon(icon);
+    }
+
+    tray.build(app)?;
+    Ok(())
 }
 
 // Should be call once Vue has mounted the app
@@ -205,9 +323,7 @@ fn main() {
                 ));
             }
 
-            if let Some(win) = app.get_window("main") {
-                let _ = win.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_os::init())
@@ -277,9 +393,30 @@ fn main() {
                 .with_state_flags(window_state_flags)
                 .build(),
         )
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && !QUITTING.load(Ordering::SeqCst)
+                && RUN_IN_BACKGROUND.load(Ordering::SeqCst)
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .setup(|app| {
             if let Some(window) = app.get_window("main") {
                 fit_window_to_screen(&window);
+            }
+
+            let handle = app.handle();
+            RUN_IN_BACKGROUND.store(
+                load_run_in_background(handle),
+                Ordering::SeqCst,
+            );
+            if RUN_IN_BACKGROUND.load(Ordering::SeqCst)
+                && let Err(error) = setup_tray(handle)
+            {
+                tracing::warn!("Failed to create tray icon: {error}");
             }
 
             #[cfg(target_os = "macos")]
@@ -364,6 +501,8 @@ fn main() {
             toggle_decorations,
             show_window,
             restart_app,
+            get_run_in_background,
+            set_run_in_background,
         ]);
 
     tracing::info!("Initializing app...");

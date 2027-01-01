@@ -8,7 +8,8 @@ import {
 	useVIntl,
 } from '@modrinth/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import { computed, onMounted, ref } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import HiddenInstancesSettings from '@/features/settings/display/hidden-instances-settings/index.vue'
@@ -52,6 +53,15 @@ const messages = defineMessages({
 	confirmationsTitle: {
 		id: 'app.behavior-settings.confirmations.title',
 		defaultMessage: 'Confirmations',
+	},
+	runInBackgroundTitle: {
+		id: 'app.behavior-settings.run-in-background.title',
+		defaultMessage: 'Keep running in the background',
+	},
+	runInBackgroundDescription: {
+		id: 'app.behavior-settings.run-in-background.description',
+		defaultMessage:
+			'Keep Ballant running in the notification area when the window is closed. Use the tray icon to reopen it, create a new instance, or quit.',
 	},
 	minimizeLauncherTitle: {
 		id: 'app.appearance-settings.minimize-launcher.title',
@@ -145,6 +155,22 @@ type BehaviorSettingsPatch = Partial<Pick<AppSettings, BehaviorSettingKey>>
 const settingsQuery = useQuery(appSettingsQueryOptions())
 await settingsQuery.suspense()
 
+const runInBackground = ref(false)
+onMounted(async () => {
+	runInBackground.value = await invoke<boolean>('get_run_in_background')
+})
+
+async function updateRunInBackground(enabled: boolean) {
+	const previous = runInBackground.value
+	runInBackground.value = enabled
+	try {
+		await invoke('set_run_in_background', { enabled })
+	} catch (error) {
+		runInBackground.value = previous
+		handleError(error as Error)
+	}
+}
+
 const settings = computed(() => settingsQuery.data.value!)
 
 function applyBehaviorSettings(value: AppSettings): void {
@@ -215,6 +241,24 @@ function updateSetting<K extends BehaviorSettingKey>(key: K, value: AppSettings[
 			{{ formatMessage(messages.startupAndNavigationTitle) }}
 		</h2>
 		<div class="mt-4 flex flex-col gap-6">
+			<div class="flex items-center justify-between gap-4">
+				<div>
+					<h3 id="run-in-background-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ formatMessage(messages.runInBackgroundTitle) }}
+					</h3>
+					<p id="run-in-background-description" class="m-0 mt-1">
+						{{ formatMessage(messages.runInBackgroundDescription) }}
+					</p>
+				</div>
+				<Toggle
+					id="run-in-background"
+					:model-value="runInBackground"
+					aria-labelledby="run-in-background-label"
+					aria-describedby="run-in-background-description"
+					@update:model-value="updateRunInBackground($event)"
+				/>
+			</div>
+
 			<div class="flex items-center justify-between gap-4">
 				<div>
 					<h3 class="m-0 text-lg font-semibold text-contrast">

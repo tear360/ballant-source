@@ -434,8 +434,7 @@ pub async fn bedrock_addons_install(
         let Ok(text) = std::fs::read_to_string(&manifest_path) else {
             continue;
         };
-        let text = text.trim_start_matches('\u{feff}');
-        let Ok(manifest) = serde_json::from_str::<Value>(text) else {
+        let Some(manifest) = parse_manifest_json(&text) else {
             continue;
         };
         packs_found.push((root, manifest));
@@ -471,12 +470,30 @@ pub async fn bedrock_addons_install(
         let mut has_behavior = false;
         for module in &modules {
             let module_type = module["type"].as_str().unwrap_or("").to_lowercase();
-            if module_type.contains("resources") {
+            if module_type.contains("resource") || module_type.contains("texture") {
                 has_resource = true;
             } else if module_type.contains("data")
                 || module_type.contains("script")
                 || module_type.contains("behavior")
             {
+                has_behavior = true;
+            }
+        }
+        if !has_resource && !has_behavior {
+            if has_dir(&root, &["textures", "texts", "sounds", "models", "font", "particles"]) {
+                has_resource = true;
+            }
+            if has_dir(&root, &[
+                "functions",
+                "entities",
+                "loot_tables",
+                "recipes",
+                "scripts",
+                "dialogue",
+                "spawn_rules",
+                "items",
+                "blocks",
+            ]) {
                 has_behavior = true;
             }
         }
@@ -488,7 +505,7 @@ pub async fn bedrock_addons_install(
             kinds.push("behavior");
         }
         if kinds.is_empty() {
-            continue;
+            kinds.push("resource");
         }
         let base_name = sanitize_dir_name(&name);
         for kind in kinds {
@@ -676,6 +693,72 @@ fn expand_nested_archives(dir: &Path, depth: u32) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+fn has_dir(root: &Path, names: &[&str]) -> bool {
+    names.iter().any(|name| root.join(name).is_dir())
+}
+
+/// Some Bedrock manifests contain comments or trailing commas, which strict JSON rejects.
+fn parse_manifest_json(text: &str) -> Option<Value> {
+    let text = text.trim_start_matches('\u{feff}');
+    if let Ok(value) = serde_json::from_str::<Value>(text) {
+        return Some(value);
+    }
+    let mut cleaned = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    let mut in_string = false;
+    let mut escaped = false;
+    while let Some(c) = chars.next() {
+        if in_string {
+            cleaned.push(c);
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                in_string = true;
+                cleaned.push(c);
+            }
+            '/' if chars.peek() == Some(&'/') => {
+                for next in chars.by_ref() {
+                    if next == '\n' {
+                        cleaned.push('\n');
+                        break;
+                    }
+                }
+            }
+            '/' if chars.peek() == Some(&'*') => {
+                chars.next();
+                let mut prev = '\0';
+                for next in chars.by_ref() {
+                    if prev == '*' && next == '/' {
+                        break;
+                    }
+                    prev = next;
+                }
+            }
+            _ => cleaned.push(c),
+        }
+    }
+    let chars: Vec<char> = cleaned.chars().collect();
+    let mut without_trailing = String::with_capacity(cleaned.len());
+    for (index, &character) in chars.iter().enumerate() {
+        if character == ',' {
+            let next = chars[index + 1..].iter().find(|c| !c.is_whitespace());
+            if matches!(next, Some('}' | ']')) {
+                continue;
+            }
+        }
+        without_trailing.push(character);
+    }
+    serde_json::from_str::<Value>(&without_trailing).ok()
 }
 
 fn collect_pack_roots(dir: &Path, roots: &mut Vec<PathBuf>) {
