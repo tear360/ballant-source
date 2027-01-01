@@ -10330,7 +10330,7 @@ dependencies = [
 
 [[package]]
 name = "theseus"
-version = "1.0.13"
+version = "1.0.14"
 dependencies = [
  "anyhow",
  "ariadne",
@@ -10430,7 +10430,7 @@ dependencies = [
 
 [[package]]
 name = "theseus_gui"
-version = "1.0.13"
+version = "1.0.14"
 dependencies = [
  "aes-gcm 0.11.1",
  "anyhow",
